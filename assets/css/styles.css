@@ -134,6 +134,13 @@ section[id] { scroll-margin-top: 6rem; }
 }
 .btn-primary:hover { background: var(--deep); box-shadow: var(--shadow-sea-lg); }
 
+.btn-secondary {
+  background: rgba(6, 182, 212, 0.1);
+  color: var(--lagoon);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+}
+.btn-secondary:hover { background: var(--lagoon); color: #fff; }
+
 .btn-light {
   background: #fff;
   color: var(--ocean);
@@ -816,6 +823,25 @@ section[id] { scroll-margin-top: 6rem; }
   font-size: 0.8125rem;
   font-weight: 700;
   color: #78350F;
+}
+
+/* Dialog Modals */
+dialog {
+  border: none;
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow-sea-lg);
+  backdrop-filter: blur(0.5rem);
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(0.25rem);
+}
+dialog[open] {
+  animation: slideIn 300ms ease-out;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @media print {

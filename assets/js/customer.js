@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://localhost:5500/api');
   const SESSION_KEY = 'bi_pos_session';
   const USER_KEY = 'blueisland_user';
   const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
@@ -283,13 +283,17 @@
   }
   custTabs.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
-  /* ---------- Menu & Giỏ hàng ---------- */
+  /* ---------- Menu & Đơn của bạn ---------- */
   let activeCat = 'all';
   let searchQuery = '';
+  const GUEST_ORDERS_KEY = 'blueisland_guest_orders';
   const cart = {
     type: 'dine-in',
     table: 'B01',
     studentId: '',
+    customerName: '',
+    address: '',
+    phone: '',
     payMethod: 'cash',
     items: []
   };
@@ -483,7 +487,7 @@
             <button type="button" id="optQtyPlus" class="pos-icon-btn" aria-label="Tăng"><i data-lucide="plus" class="h-4 w-4"></i></button>
           </div>
           <button type="button" id="optConfirmBtn" class="btn-primary px-5">
-            Thêm vào giỏ · <span id="optSubmitPrice" class="tabular-nums">${fmtPrice(item.price)}</span>
+            Thêm vào đơn · <span id="optSubmitPrice" class="tabular-nums">${fmtPrice(item.price)}</span>
           </button>
         </div>
       </div>
@@ -559,11 +563,11 @@
     renderIcons();
   }
 
-  /* ---------- Giỏ hàng & Đặt món ---------- */
+  /* ---------- Đơn của bạn & Đặt món ---------- */
   function calcTotals() {
     const subtotal = cart.items.reduce((s, it) => s + it.unitPrice * it.qty, 0);
     const count = cart.items.reduce((s, it) => s + it.qty, 0);
-    const hasStu = cart.studentId.trim().length >= 3;
+    const hasStu = cart.type === 'dine-in' && cart.studentId.trim().length >= 3;
     const discount = hasStu ? Math.round(subtotal * 0.1) : 0;
     return { subtotal, discount, total: subtotal - discount, count };
   }
@@ -579,7 +583,7 @@
     document.getElementById('mobileCartTotal').textContent = fmtPrice(total);
 
     if (cart.items.length === 0) {
-      itemsEl.innerHTML = `<p class="rounded-xl border border-dashed border-mist bg-foam p-4 text-center text-xs text-slate-500">Chưa có món nào trong giỏ. Hãy chọn đồ uống bên cạnh nhé!</p>`;
+      itemsEl.innerHTML = `<p class="rounded-xl border border-dashed border-mist bg-foam p-4 text-center text-xs text-slate-500">Chưa có món nào trong đơn. Hãy chọn đồ uống bên cạnh nhé!</p>`;
     } else {
       itemsEl.innerHTML = cart.items
         .map(
@@ -635,21 +639,31 @@
   }
 
   async function submitOrder() {
+    console.log('[submitOrder] Called, cart items:', cart.items.length);
     if (cart.items.length === 0) return;
     const sess = getSession();
-    if (!sess || !sess.token) {
-      pendingOrderAfterAuth = true;
-      showToast('Vui lòng đăng nhập hoặc đăng ký tài khoản để gửi đơn!', 'info');
-      openAuthModal('login');
-      return;
+
+    if (cart.type === 'takeaway') {
+      if (cart.phone.trim() && cart.phone.length !== 10) {
+        showToast('Số điện thoại phải có đúng 10 chữ số', 'error');
+        return;
+      }
+      if (!cart.phone.trim()) {
+        showToast('Vui lòng nhập số điện thoại để giao hàng', 'error');
+        return;
+      }
     }
 
     const { discount, total } = calcTotals();
+    const customerName = cart.type === 'takeaway' && cart.customerName.trim() ? cart.customerName.trim() : (sess?.name || 'Khách hàng').trim();
+
     const payload = {
       order_type: cart.type,
       table_code: cart.type === 'dine-in' ? cart.table : null,
-      customer_name: sess.name || 'Khách hàng',
-      student_id: cart.studentId.trim() || null,
+      customer_name: customerName,
+      student_id: cart.type === 'dine-in' ? cart.studentId.trim() || null : null,
+      address: cart.type === 'takeaway' ? cart.address.trim() || null : null,
+      phone_number: cart.type === 'takeaway' ? cart.phone.trim() || null : null,
       payment_method: cart.payMethod,
       cash_received: total,
       discount,
@@ -669,25 +683,57 @@
     };
 
     try {
+      console.log('[submitOrder] Making API request to:', `${API_BASE}/orders`);
+      const headers = { 'Content-Type': 'application/json' };
+      if (sess?.token) headers.Authorization = `Bearer ${sess.token}`;
+
       const res = await fetch(`${API_BASE}/orders`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sess.token}`
-        },
+        headers,
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
+      console.log('[submitOrder] Response status:', res.status, 'Data:', data);
       if (!res.ok) {
         const msg = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join('; ') : data.detail;
+        console.error('[submitOrder] Error:', msg || 'Không thể gửi đơn hàng.');
         throw new Error(msg || 'Không thể gửi đơn hàng.');
       }
 
+      if (!sess || !sess.token) {
+        const guestOrders = JSON.parse(localStorage.getItem(GUEST_ORDERS_KEY) || '[]');
+        guestOrders.push({
+          order_code: data.order_code,
+          order_type: data.order_type,
+          table_code: data.table_code,
+          customer_name: data.customer_name,
+          address: data.address,
+          phone_number: data.phone_number,
+          payment_method: data.payment_method,
+          subtotal: data.subtotal,
+          discount: data.discount,
+          total: data.total,
+          cash_received: data.cash_received,
+          status: data.status,
+          created_at: data.created_at,
+          items: data.items
+        });
+        localStorage.setItem(GUEST_ORDERS_KEY, JSON.stringify(guestOrders));
+      }
+
       cart.items = [];
+      cart.studentId = '';
+      cart.customerName = '';
+      cart.address = '';
+      cart.phone = '';
       renderCart();
+      document.getElementById('studentId').value = '';
+      document.getElementById('customerName').value = '';
+      document.getElementById('customerAddress').value = '';
+      document.getElementById('customerPhone').value = '';
       setMobileCartOpen(false);
       showToast(`Đặt món thành công! Mã đơn: ${data.order_code}`, 'success');
-      switchTab('orders');
+      if (sess?.token) switchTab('orders');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -706,23 +752,127 @@
     return `<span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${info.cls}">${esc(info.label)}</span>`;
   }
 
-  async function loadMyOrders() {
+  const ORDERS_POLL_MS = 20000; // tab "Đơn của tôi" tự làm mới mỗi 20 giây khi còn đơn đang xử lý
+  let ordersSig = '';
+  let ordersActive = false;
+  /** silent = làm mới ngầm: không hiện "Đang tải", và không vẽ lại nếu trạng thái không đổi (tránh giật khi đang xem). */
+  async function loadMyOrders(silent = false) {
     const body = document.getElementById('myOrdersBody');
     const badge = document.getElementById('myOrdersBadge');
     const sess = getSession();
+
     if (!sess || !sess.token) {
-      badge.hidden = true;
+      let guestOrders = JSON.parse(localStorage.getItem(GUEST_ORDERS_KEY) || '[]');
+      // Làm mới trạng thái các đơn đã đặt theo server (nhân viên đã pha / giao xong chưa); lỗi mạng thì dùng bản đã lưu.
+      if (guestOrders.length > 0) {
+        try {
+          const codes = guestOrders.map((o) => o.order_code).join(',');
+          const res = await fetch(`${API_BASE}/orders/track?codes=${encodeURIComponent(codes)}`);
+          if (res.ok) {
+            const latest = new Map((await res.json()).map((r) => [r.order_code, r.status]));
+            guestOrders = guestOrders.map((o) => (latest.has(o.order_code) ? { ...o, status: latest.get(o.order_code) } : o));
+            localStorage.setItem(GUEST_ORDERS_KEY, JSON.stringify(guestOrders));
+          }
+        } catch {
+          /* không có mạng: giữ trạng thái đã lưu */
+        }
+      }
+      if (guestOrders.length === 0) {
+        ordersActive = false;
+        badge.hidden = true;
+        body.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-mist bg-white p-10 text-center">
+            <p class="font-bold text-deep">Bạn chưa đặt món nào</p>
+            <p class="mt-1 text-sm text-slate-600">Hãy chọn món yêu thích ở tab Đặt món hoặc <button type="button" id="ordersLoginBtn" class="font-semibold text-ocean hover:underline cursor-pointer">đăng nhập</button> để xem thêm đơn hàng.</p>
+          </div>`;
+        document.getElementById('ordersLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
+        return;
+      }
+
+      const activeCount = guestOrders.filter((o) => ['waiting', 'preparing', 'ready'].includes(o.status)).length;
+      badge.textContent = String(activeCount);
+      badge.hidden = activeCount === 0;
+      ordersActive = activeCount > 0;
+      const sig = guestOrders.map((o) => `${o.order_code}:${o.status}`).join('|');
+      if (silent && sig === ordersSig) return;
+      ordersSig = sig;
+
       body.innerHTML = `
-        <div class="rounded-2xl border border-dashed border-mist bg-white p-10 text-center">
-          <p class="font-bold text-deep">Bạn chưa đăng nhập</p>
-          <p class="mt-1 text-sm text-slate-600">Đăng nhập hoặc đăng ký tài khoản để xem lịch sử và trạng thái đơn hàng của bạn.</p>
-          <button type="button" id="ordersLoginBtn" class="btn-primary mt-4">Đăng nhập ngay</button>
+        <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="rounded-2xl border border-mist bg-white p-4 shadow-sea">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Tổng số đơn đã đặt</p>
+            <p class="mt-1 text-xl font-extrabold text-deep tabular-nums">${guestOrders.length}</p>
+          </div>
+          <div class="rounded-2xl border border-mist bg-white p-4 shadow-sea">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Đơn đang xử lý</p>
+            <p class="mt-1 text-xl font-extrabold text-ocean tabular-nums">${activeCount}</p>
+          </div>
+          <div class="rounded-2xl border border-mist bg-white p-4 shadow-sea">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Tổng chi tiêu</p>
+            <p class="mt-1 text-xl font-extrabold text-[#E63946] tabular-nums">${fmtPrice(guestOrders.reduce((s, o) => s + (o.status !== 'cancelled' ? Number(o.total) || 0 : 0), 0))}</p>
+          </div>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-mist bg-white shadow-sea">
+          <div class="overflow-x-auto">
+            <table class="pos-table">
+              <caption class="sr-only">Danh sách đơn hàng của bạn</caption>
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Thời gian</th>
+                  <th>Hình thức / Địa chỉ</th>
+                  <th>Chi tiết món</th>
+                  <th>Thanh toán</th>
+                  <th class="text-right">Tổng tiền</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${guestOrders
+                  .map((o) => {
+                    const itemsText = (o.items || [])
+                      .map((it) => {
+                        const opts = Array.isArray(it.options)
+                          ? it.options.map((x) => x.name).filter(Boolean).join(', ')
+                          : '';
+                        return `<div class="leading-snug"><span class="font-semibold text-deep">${it.quantity}x ${esc(it.name)}</span>${
+                          opts ? `<span class="text-[11px] text-slate-500"> (${esc(opts)})</span>` : ''
+                        }</div>`;
+                      })
+                      .join('');
+                    const payHtml =
+                      o.payment_method === 'transfer'
+                        ? `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>`
+                        : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>Tiền mặt</span>`;
+                    const typeHtml = o.order_type === 'dine-in'
+                      ? `Tại quán · Bàn ${esc(o.table_code || '')}`
+                      : `Mang đi${o.phone_number ? ` · <span class="text-slate-600">${esc(o.phone_number)}</span>` : ''}${o.address ? `<br><span class="text-xs text-slate-500">${esc(o.address)}</span>` : ''}`;
+                    return `
+                      <tr class="!cursor-default">
+                        <td class="whitespace-nowrap font-mono text-xs font-extrabold text-deep">${esc(o.order_code)}</td>
+                        <td class="whitespace-nowrap text-xs text-slate-600 tabular-nums">${new Date(o.created_at).toLocaleString('vi-VN')}</td>
+                        <td class="whitespace-nowrap text-xs font-bold text-deep">${typeHtml}</td>
+                        <td class="min-w-[220px] space-y-1 text-xs">${itemsText}</td>
+                        <td class="whitespace-nowrap">${payHtml}</td>
+                        <td class="whitespace-nowrap text-right font-extrabold text-[#E63946] tabular-nums">${fmtPrice(o.total)}</td>
+                        <td class="whitespace-nowrap">${statusBadge(o.status)}</td>
+                      </tr>`;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mt-4 text-center text-xs text-slate-600">
+          <button type="button" id="ordersLoginBtn" class="font-semibold text-ocean hover:underline cursor-pointer">Đăng nhập tài khoản</button> để xem thêm đơn hàng và quản lý tài khoản.
         </div>`;
       document.getElementById('ordersLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
+      renderIcons();
       return;
     }
 
-    body.innerHTML = `<div class="rounded-2xl border border-mist bg-white p-8 text-center text-sm text-slate-500">Đang tải đơn hàng của bạn...</div>`;
+    if (!silent) body.innerHTML = `<div class="rounded-2xl border border-mist bg-white p-8 text-center text-sm text-slate-500">Đang tải đơn hàng của bạn...</div>`;
     try {
       const res = await fetch(`${API_BASE}/customer/orders`, {
         headers: { Authorization: `Bearer ${sess.token}` }
@@ -732,6 +882,10 @@
       const activeCount = list.filter((o) => ['waiting', 'preparing', 'ready'].includes(o.status)).length;
       badge.textContent = String(activeCount);
       badge.hidden = activeCount === 0;
+      ordersActive = activeCount > 0;
+      const sig = list.map((o) => `${o.order_code ?? o.id}:${o.status}`).join('|');
+      if (silent && sig === ordersSig) return;
+      ordersSig = sig;
 
       if (list.length === 0) {
         body.innerHTML = `
@@ -826,7 +980,10 @@
     btn.addEventListener('click', () => {
       cart.type = btn.dataset.type;
       document.querySelectorAll('#serviceTypeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-      document.getElementById('tableSelectWrap').hidden = cart.type !== 'dine-in';
+      document.getElementById('tableSelectWrap').classList.toggle('hidden', cart.type !== 'dine-in');
+      document.getElementById('dineInFields').classList.toggle('hidden', cart.type !== 'dine-in');
+      document.getElementById('takeawayFields').classList.toggle('hidden', cart.type !== 'takeaway');
+      renderCart();
     });
   });
 
@@ -843,12 +1000,25 @@
     renderCart();
   });
 
+  document.getElementById('customerName').addEventListener('input', (e) => {
+    cart.customerName = e.target.value;
+  });
+
+  document.getElementById('customerAddress').addEventListener('input', (e) => {
+    cart.address = e.target.value;
+  });
+
+  document.getElementById('customerPhone').addEventListener('input', (e) => {
+    cart.phone = e.target.value.replace(/\D/g, '').slice(0, 10);
+    document.getElementById('customerPhone').value = cart.phone;
+  });
+
   document.getElementById('submitOrder').addEventListener('click', submitOrder);
   document.getElementById('clearCartBtn').addEventListener('click', () => {
     cart.items = [];
     renderCart();
   });
-  document.getElementById('refreshMyOrders').addEventListener('click', loadMyOrders);
+  document.getElementById('refreshMyOrders').addEventListener('click', () => loadMyOrders());
 
   const cartPanel = document.getElementById('cartPanel');
   const cartOverlay = document.getElementById('cartOverlay');
@@ -870,5 +1040,9 @@
   renderCart();
   loadMenuFromApi();
   if (getSession()?.token) loadMyOrders();
+  setInterval(() => {
+    if (document.hidden || !ordersActive || document.getElementById('panelOrders').hidden) return;
+    loadMyOrders(true);
+  }, ORDERS_POLL_MS);
   renderIcons();
 })();

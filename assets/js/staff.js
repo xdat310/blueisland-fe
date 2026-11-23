@@ -133,6 +133,8 @@
       table: o.order_type === 'dine-in' ? (o.table_code || 'B01') : 'Mang đi',
       customerName: o.customer_name || 'Khách lẻ',
       studentId: o.student_id || '',
+      address: o.address || '',
+      phone: o.phone_number || '',
       payMethod: o.payment_method || 'cash',
       subtotal: Number(o.subtotal) || 0,
       discount: Number(o.discount) || 0,
@@ -1101,6 +1103,7 @@
                           </span>
                         </div>
                         <p class="mt-0.5 text-xs text-slate-600">${esc(o.customerName)} · ${fmtPrice(o.total)}</p>
+                        ${o.type === 'takeaway' && (o.address || o.phone) ? `<p class="mt-0.5 text-xs font-semibold text-[#142274]">📍 ${esc(o.address || 'Chưa có địa chỉ')} · 📞 ${esc(o.phone || 'Chưa có SĐT')}</p>` : ''}
                         <ul class="mt-2 space-y-1 border-t border-mist/70 pt-2 text-xs">
                           ${o.items
                             .map(

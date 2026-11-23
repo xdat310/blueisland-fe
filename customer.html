@@ -121,13 +121,13 @@
         </div>
       </div>
 
-      <!-- Giỏ hàng bên phải -->
+      <!-- Đơn của bạn (bên phải) -->
       <aside id="cartPanel" class="pos-cart-panel lg:col-span-4 lg:sticky lg:top-20 lg:self-start rounded-2xl border border-mist bg-white p-5 shadow-sea-lg">
         <div class="flex items-center justify-between border-b border-mist pb-3">
           <h2 class="flex items-center gap-2 text-base font-extrabold text-deep">
-            <i data-lucide="shopping-bag" class="h-4 w-4 text-ocean"></i> Giỏ hàng của bạn
+            <i data-lucide="clipboard-list" class="h-4 w-4 text-ocean"></i> Đơn của bạn
           </h2>
-          <button type="button" id="cartClose" class="pos-icon-btn lg:hidden" aria-label="Đóng giỏ hàng">
+          <button type="button" id="cartClose" class="pos-icon-btn lg:hidden" aria-label="Đóng đơn hàng">
             <i data-lucide="x" class="h-4 w-4"></i>
           </button>
         </div>
@@ -146,9 +146,26 @@
           <select id="tableSelect" class="pos-input"></select>
         </div>
 
-        <div class="mt-3">
+        <!-- Dine-in fields -->
+        <div id="dineInFields" class="mt-3">
           <label for="studentId" class="pos-label">Mã sinh viên (giảm 10%)</label>
           <input type="text" id="studentId" class="pos-input uppercase" placeholder="VD: A51008 (không bắt buộc)" />
+        </div>
+
+        <!-- Takeaway fields -->
+        <div id="takeawayFields" class="mt-3 hidden space-y-3">
+          <div>
+            <label for="customerName" class="pos-label">Tên khách (tuỳ chọn)</label>
+            <input type="text" id="customerName" class="pos-input" placeholder="VD: Nguyễn Văn A" />
+          </div>
+          <div>
+            <label for="customerAddress" class="pos-label">Địa chỉ giao hàng</label>
+            <input type="text" id="customerAddress" class="pos-input" placeholder="VD: 123 Đường Thăng Long, Hà Nội" />
+          </div>
+          <div>
+            <label for="customerPhone" class="pos-label">Số điện thoại</label>
+            <input type="tel" id="customerPhone" class="pos-input" placeholder="VD: 0987654321 (10 số)" maxlength="10" />
+          </div>
         </div>
 
         <!-- Danh sách món -->
@@ -174,7 +191,7 @@
             <i data-lucide="send" class="h-4 w-4"></i> Đặt món ngay
           </button>
           <button type="button" id="clearCartBtn" class="pos-btn-ghost w-full justify-center text-xs" disabled>
-            Xoá giỏ hàng
+            Xoá đơn
           </button>
         </div>
       </aside>
@@ -196,12 +213,12 @@
 
   </main>
 
-  <!-- Thanh giỏ hàng mobile -->
+  <!-- Thanh đơn hàng mobile -->
   <div id="cartOverlay" class="pos-cart-overlay lg:hidden"></div>
   <div class="fixed inset-x-0 bottom-0 z-30 border-t border-mist bg-white p-3 shadow-sea-lg lg:hidden">
     <button type="button" id="cartBar" class="btn-primary flex w-full items-center justify-between px-4 py-2.5" aria-expanded="false">
       <span class="flex items-center gap-2 text-sm font-bold">
-        <i data-lucide="shopping-bag" class="h-4 w-4"></i>
+        <i data-lucide="clipboard-list" class="h-4 w-4"></i>
         <span id="mobileCartCount">0 món</span>
       </span>
       <span id="mobileCartTotal" class="font-extrabold tabular-nums">0đ</span>
@@ -278,7 +295,7 @@
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="assets/js/menu-data.js?v=20261123h"></script>
-  <script src="assets/js/customer.js?v=20261123h"></script>
+  <script src="assets/js/customer.js?v=20261124c"></script>
 </body>
 
 </html>

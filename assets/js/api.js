@@ -390,7 +390,8 @@
 
   const statsApi = {
     async summary({ from = '', to = '' } = {}) {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const now = new Date(); // ngày theo giờ máy (toISOString là giờ UTC nên 0–7h sáng VN sẽ ra hôm qua)
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const fromDate = from || todayStr;
       const toDate = to || todayStr;
       const dayDiff = Math.max(
