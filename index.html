@@ -71,6 +71,7 @@
       <ul class="hidden items-center gap-1 lg:flex">
         <li><a href="#about" class="nav-link">Giới thiệu</a></li>
         <li><a href="#menu" class="nav-link">Menu</a></li>
+        <li><a href="customer.html" class="nav-link font-bold text-ocean">Đặt món</a></li>
         <li><a href="#space" class="nav-link">Không gian</a></li>
         <li><a href="#reviews" class="nav-link">Đánh giá</a></li>
         <li><a href="#contact" class="nav-link">Liên hệ</a></li>
@@ -99,6 +100,7 @@
       <ul class="flex flex-col gap-1">
         <li><a href="#about" class="mobile-link">Giới thiệu</a></li>
         <li><a href="#menu" class="mobile-link">Menu</a></li>
+        <li><a href="customer.html" class="mobile-link font-bold text-ocean">Đặt món online</a></li>
         <li><a href="#space" class="mobile-link">Không gian</a></li>
         <li><a href="#reviews" class="mobile-link">Đánh giá</a></li>
         <li><a href="#contact" class="mobile-link">Liên hệ</a></li>
@@ -579,14 +581,18 @@
       <!-- Form Đăng ký -->
       <form id="formRegister" class="mt-6 space-y-3 hidden">
         <div>
-          <label class="block text-xs font-bold text-deep uppercase tracking-wider mb-1.5" for="regName">Họ và
-            tên</label>
+          <label class="block text-xs font-bold text-deep uppercase tracking-wider mb-1.5" for="regName">Họ và tên</label>
           <input type="text" id="regName" required placeholder="Nguyễn Văn A"
             class="w-full rounded-xl border border-mist bg-foam px-3.5 py-2.5 text-sm focus:border-ocean focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean/20 transition-all" />
         </div>
         <div>
-          <label class="block text-xs font-bold text-deep uppercase tracking-wider mb-1.5" for="regEmail">Email</label>
-          <input type="email" id="regEmail" required placeholder="abc@gmail.com"
+          <label class="block text-xs font-bold text-deep uppercase tracking-wider mb-1.5" for="regUsername">Tên đăng nhập</label>
+          <input type="text" id="regUsername" required placeholder="VD: minhanh123 (viết liền, không dấu)"
+            class="w-full rounded-xl border border-mist bg-foam px-3.5 py-2.5 text-sm focus:border-ocean focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean/20 transition-all" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-deep uppercase tracking-wider mb-1.5" for="regEmail">Email (tuỳ chọn)</label>
+          <input type="email" id="regEmail" placeholder="abc@gmail.com"
             class="w-full rounded-xl border border-mist bg-foam px-3.5 py-2.5 text-sm focus:border-ocean focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean/20 transition-all" />
         </div>
         <div>
@@ -606,8 +612,8 @@
 
   <!-- Icons -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/js/menu-data.js"></script>
-  <script src="assets/js/main.js"></script>
+  <script src="assets/js/menu-data.js?v=20261123j"></script>
+  <script src="assets/js/main.js?v=20261123j"></script>
 </body>
 
 </html>

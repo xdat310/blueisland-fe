@@ -6,8 +6,9 @@
 
   const U = (id, w = 700) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
 
-  /* ---------- Menu data: dùng chung từ assets/js/menu-data.js ---------- */
-  const MENU = window.BI_MENU || { all: [] };
+  /* ---------- Menu data: tải từ Backend API (fallback sang menu-data.js) ---------- */
+  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
 
   const fmtPrice = (n) => n.toLocaleString('vi-VN') + 'đ';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -134,6 +135,36 @@
       });
     });
     renderMenu('all', 1);
+
+    // Đồng bộ thực đơn mới nhất từ Backend MySQL (thêm/sửa/ẩn món từ Admin)
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/menu`);
+        if (!res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || list.length === 0) return;
+        const grouped = { all: [] };
+        list.forEach((p) => {
+          const item = {
+            id: p.id,
+            name: p.name,
+            desc: p.description || '',
+            price: Number(p.price) || 0,
+            tag: p.tag || '',
+            img: p.image_url || 'assets/images/logo.png'
+          };
+          const cat = p.category_code || 'other';
+          if (!grouped[cat]) grouped[cat] = [];
+          grouped[cat].push(item);
+          grouped.all.push(item);
+        });
+        Object.keys(MENU).forEach((k) => delete MENU[k]);
+        Object.assign(MENU, grouped);
+        renderMenu(currentCat, currentPage);
+      } catch {
+        // Giữ menu tĩnh nếu backend chưa chạy
+      }
+    })();
   }
 
   /* ---------- Gallery lightbox ---------- */
@@ -282,10 +313,7 @@
   }
 
   /* ---------- Danh mục tài khoản nhân viên (Đã xóa dữ liệu mẫu - Sẵn sàng kết nối Backend API) ---------- */
-  // Khi Backend hoạt động, việc xác thực sẽ gọi qua Backend API.
-  const STAFF_DIRECTORY = {};
-
-  // Form submit: Đăng nhập (Dùng chung cho cả Khách hàng & Nhân viên)
+  // Form submit: Đăng nhập (Dùng chung cho Khách hàng, Nhân viên & Admin qua Backend FastAPI)
   if (formLogin) {
     formLogin.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -294,154 +322,140 @@
 
       const loginId = document.getElementById('loginEmail').value.trim();
       const loginPin = document.getElementById('loginPassword').value.trim();
-      const upperCode = loginId.toUpperCase();
 
-      /* =========================================================================
-         KẾT NỐI BACKEND API:
-         Bỏ comment đoạn code dưới đây khi bạn chạy server Backend:
-         -------------------------------------------------------------------------
-         try {
-           const response = await fetch('/api/auth/login', {
-             method: 'POST',
-             headers: { 'Content-Type': 'application/json' },
-             body: JSON.stringify({ username: loginId, password: loginPin })
-           });
-           const data = await response.json();
-           if (!response.ok) {
-             throw new Error(data.message || 'Tài khoản hoặc mật khẩu không chính xác!');
-           }
+      try {
+        const response = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: loginId, password: loginPin })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.detail || data.message || 'Tài khoản hoặc mật khẩu không chính xác!');
+        }
 
-           // Admin dùng chung cổng đăng nhập; tài khoản admin do backend tạo riêng.
-           // Backend trả về role: 'admin' | 'staff' | 'customer'.
-           if (data.role === 'admin') {
-             const adminSession = {
-               code: data.staffProfile?.code || 'ADMIN',
-               name: data.staffProfile?.name || 'Quản trị viên',
-               role: 'admin',
-               token: data.token
-             };
-             localStorage.setItem('bi_pos_session', JSON.stringify(adminSession));
-             authModal.close();
-             formLogin.reset();
-             window.location.href = 'admin.html';
-             return;
-           }
+        const token = data.token || data.access_token;
 
-           if (data.isStaff) {
-             const staffSession = {
-               code: data.staffProfile.code,
-               name: data.staffProfile.name,
-               role: 'staff',
-               shift: data.staffProfile.shift || 'Toàn thời gian',
-               token: data.token,
-               startedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-             };
-             localStorage.setItem('bi_pos_session', JSON.stringify(staffSession));
-             setCurrentUser({
-               name: staffSession.name,
-               code: staffSession.code,
-               userRole: `Nhân viên (${staffSession.code})`,
-               email: data.staffProfile.email || `${staffSession.code.toLowerCase()}@blueisland.vn`,
-               isStaff: true
-             });
-             authModal.close();
-             formLogin.reset();
-             alert(`Xin chào ${staffSession.name}! Đang chuyển hướng đến màn hình nhân viên...`);
-             window.location.href = 'staff.html';
-             return;
-           }
-
-           setCurrentUser(data.user);
-           authModal.close();
-           formLogin.reset();
-           alert(`Xin chào ${data.user.name}! Bạn đã đăng nhập thành công.`);
-           return;
-         } catch (err) {
-           if (loginErrorMsg) {
-             loginErrorMsg.textContent = err.message;
-             loginErrorMsg.classList.remove('hidden');
-           } else {
-             alert(err.message);
-           }
-           return;
-         }
-         ========================================================================= */
-
-      // Kiểm tra nếu đăng nhập bằng mã nhân viên hoặc ADMIN (khi chưa kết nối Backend)
-      const isStaffFormat = upperCode.startsWith('NV') || upperCode === 'ADMIN';
-
-      if (isStaffFormat) {
-        const staffAccount = STAFF_DIRECTORY[upperCode];
-        if (!staffAccount || staffAccount.pin !== loginPin) {
-          const msg = 'Tài khoản hoặc mật khẩu không chính xác';
-          if (loginErrorMsg) {
-            loginErrorMsg.textContent = msg;
-            loginErrorMsg.classList.remove('hidden');
-          } else {
-            alert(msg);
-          }
+        if (data.role === 'admin') {
+          const adminSession = {
+            code: data.staffProfile?.code || data.user?.employee_code || 'ADMIN',
+            name: data.staffProfile?.name || data.user?.full_name || 'Quản trị viên',
+            role: 'admin',
+            token
+          };
+          localStorage.setItem('bi_pos_session', JSON.stringify(adminSession));
+          authModal.close();
+          formLogin.reset();
+          window.location.href = 'admin.html';
           return;
         }
 
-        // Đăng nhập nhân viên thành công
-        const staffSession = {
-          ...staffAccount,
-          startedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-        };
-        localStorage.setItem('bi_pos_session', JSON.stringify(staffSession));
-        setCurrentUser({
-          name: staffAccount.name,
-          code: staffAccount.code,
-          userRole: `Nhân viên (${staffAccount.code})`,
-          email: `${staffAccount.code.toLowerCase()}@blueisland.vn`,
-          isStaff: true
-        });
+        if (data.isStaff || data.role === 'staff') {
+          const staffSession = {
+            code: data.staffProfile?.code || data.user?.employee_code || loginId.toUpperCase(),
+            name: data.staffProfile?.name || data.user?.full_name || loginId,
+            role: 'staff',
+            shift: data.staffProfile?.shift || 'Toàn thời gian',
+            token,
+            startedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+            startedAtTs: Date.now()
+          };
+          localStorage.setItem('bi_pos_session', JSON.stringify(staffSession));
+          setCurrentUser({
+            name: staffSession.name,
+            code: staffSession.code,
+            userRole: `Nhân viên (${staffSession.code})`,
+            email: data.staffProfile?.email || `${staffSession.code.toLowerCase()}@blueisland.vn`,
+            isStaff: true
+          });
+          authModal.close();
+          formLogin.reset();
+          window.location.href = 'staff.html';
+          return;
+        }
 
+        const userName = data.user?.full_name || data.user?.name || data.user?.username || loginId;
+        const customerSession = {
+          name: userName,
+          email: data.user?.email || loginId,
+          role: data.role || 'customer',
+          userRole: 'Thành viên BlueIsland',
+          isStaff: false,
+          token
+        };
+        localStorage.setItem('bi_pos_session', JSON.stringify(customerSession));
+        setCurrentUser(customerSession);
         authModal.close();
         formLogin.reset();
-        alert(`Xin chào ${staffAccount.name} (${staffAccount.code})! Đang chuyển hướng đến màn hình nhân viên...`);
-        window.location.href = 'staff.html';
-        return;
+        window.location.href = 'customer.html';
+      } catch (err) {
+        const msg = err.message === 'Failed to fetch'
+          ? 'Không thể kết nối tới Backend (http://127.0.0.1:5500). Vui lòng kiểm tra server đã chạy chưa.'
+          : err.message;
+        if (loginErrorMsg) {
+          loginErrorMsg.textContent = msg;
+          loginErrorMsg.classList.remove('hidden');
+        } else {
+          alert(msg);
+        }
       }
-
-      // Đăng nhập cho khách hàng thành viên thông thường
-      const demoUser = {
-        name: loginId.includes('@') ? loginId.split('@')[0] : loginId,
-        email: loginId.includes('@') ? loginId : `${loginId}@gmail.com`,
-        userRole: 'Khách hàng thành viên',
-        isStaff: false
-      };
-      setCurrentUser(demoUser);
-      authModal.close();
-      formLogin.reset();
-      alert(`Xin chào ${demoUser.name}! Bạn đã đăng nhập thành công.`);
     });
   }
 
-  // Form submit: Đăng ký (CHỈ dành cho khách hàng - chặn đăng ký nhân viên)
+  // Kết thúc xử lý đăng nhập
+
+  // Form submit: Đăng ký (CHỈ dành cho khách hàng - gọi Backend API)
   if (formRegister) {
-    formRegister.addEventListener('submit', (e) => {
+    formRegister.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const name = document.getElementById('regName')?.value.trim() || 'Thành viên';
+      const name = document.getElementById('regName')?.value.trim() || '';
+      const username = document.getElementById('regUsername')?.value.trim().toLowerCase() || '';
       const email = document.getElementById('regEmail')?.value.trim() || '';
+      const password = document.getElementById('regPassword')?.value.trim() || '';
+
+      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+        alert('Tên đăng nhập phải dài 3–30 ký tự, viết liền không dấu (chỉ gồm chữ, số, _, ., -).');
+        return;
+      }
 
       // Ngăn chặn giả mạo tài khoản nhân viên qua biểu mẫu đăng ký
-      const checkStr = `${name} ${email}`.toUpperCase();
+      const checkStr = `${name} ${username} ${email}`.toUpperCase();
       if (/(NV\d{2,4}|ADMIN)/i.test(checkStr)) {
         alert('Tài khoản nhân viên do Admin cấp riêng và không thể tự đăng ký qua biểu mẫu khách hàng!');
         return;
       }
 
-      const newUser = {
-        name,
-        email,
-        userRole: 'Thành viên BlueIsland',
-        isStaff: false
-      };
-      setCurrentUser(newUser);
-      authModal.close();
-      formRegister.reset();
-      alert(`Chào mừng ${name} gia nhập BlueIsland Member!`);
+      try {
+        const response = await fetch(`${API_BASE}/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full_name: name, username, email: email || null, password })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.detail || data.message || 'Không thể đăng ký tài khoản.');
+        }
+
+        const token = data.token || data.access_token;
+        const customerSession = {
+          name: data.user?.full_name || name,
+          email: data.user?.email || email,
+          role: 'customer',
+          userRole: 'Thành viên BlueIsland',
+          isStaff: false,
+          token
+        };
+        localStorage.setItem('bi_pos_session', JSON.stringify(customerSession));
+        setCurrentUser(customerSession);
+        authModal.close();
+        formRegister.reset();
+        window.location.href = 'customer.html';
+      } catch (err) {
+        const msg = err.message === 'Failed to fetch'
+          ? 'Không thể kết nối tới Backend (http://127.0.0.1:5500). Vui lòng kiểm tra server đã chạy chưa.'
+          : err.message;
+        alert(msg);
+      }
     });
   }
 
@@ -461,7 +475,10 @@
             ${user.isStaff ? `
               <a href="staff.html" class="inline-flex items-center gap-1.5 rounded-full bg-ocean px-3 py-1 text-xs font-bold text-white hover:bg-deep transition-colors shadow-sm">
                 <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i> Màn hình POS
-              </a>` : ''}
+              </a>` : `
+              <a href="customer.html" class="inline-flex items-center gap-1.5 rounded-full bg-ocean px-3 py-1 text-xs font-bold text-white hover:bg-deep transition-colors shadow-sm">
+                <i data-lucide="shopping-bag" class="h-3.5 w-3.5"></i> Đặt món
+              </a>`}
             <div class="flex items-center gap-2 rounded-full border border-mist bg-white px-3 py-1 shadow-sm">
               <span class="avatar !w-7 !h-7 !text-xs">${esc(initials)}</span>
               <span class="text-xs font-bold text-deep max-w-[120px] truncate">${esc(user.name)}</span>
@@ -491,7 +508,7 @@
                 Đăng xuất
               </button>
             </div>
-            ${user.isStaff ? `<a href="staff.html" class="flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-ocean text-xs font-bold text-white hover:bg-deep"><i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i> Mở giao diện POS nhân viên</a>` : ''}
+            ${user.isStaff ? `<a href="staff.html" class="flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-ocean text-xs font-bold text-white hover:bg-deep"><i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i> Mở giao diện POS nhân viên</a>` : `<a href="customer.html" class="flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-ocean text-xs font-bold text-white hover:bg-deep"><i data-lucide="shopping-bag" class="h-3.5 w-3.5"></i> Đặt món online</a>`}
           </div>`;
         document.getElementById('logoutBtnMobile')?.addEventListener('click', () => {
           localStorage.removeItem('bi_pos_session');

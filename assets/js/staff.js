@@ -4,7 +4,8 @@
 (function () {
   'use strict';
 
-  const MENU = window.BI_MENU || { all: [] };
+  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
 
   const CATEGORIES = [
     { id: 'all', label: 'Tất cả' },
@@ -121,26 +122,95 @@
     localStorage.removeItem(STORAGE_KEYS.ORDERS);
   } catch {}
 
-  async function loadOrders() {
-    /* =========================================================================
-       KẾT NỐI BACKEND API (Tải danh sách đơn hàng thực tế từ Database):
-       -------------------------------------------------------------------------
-       try {
-         const res = await fetch('/api/orders', {
-           headers: { 'Authorization': `Bearer ${currentStaff?.token || ''}` }
-         });
-         if (res.ok) {
-           orders = await res.json();
-           renderQueue();
-           renderHistory();
-           return;
-         }
-       } catch (err) {
-         console.warn('Chưa kết nối Backend API để tải đơn hàng:', err);
-       }
-       ========================================================================= */
+  function normalizeOrder(o) {
+    if (!o) return o;
+    const isBackend = o.order_code !== undefined || o.payment_method !== undefined;
+    if (!isBackend) return o;
+    return {
+      dbId: o.id,
+      id: o.order_code || String(o.id),
+      type: o.order_type || 'dine-in',
+      table: o.order_type === 'dine-in' ? (o.table_code || 'B01') : 'Mang đi',
+      customerName: o.customer_name || 'Khách lẻ',
+      studentId: o.student_id || '',
+      payMethod: o.payment_method || 'cash',
+      subtotal: Number(o.subtotal) || 0,
+      discount: Number(o.discount) || 0,
+      total: Number(o.total) || 0,
+      cashReceived: Number(o.cash_received) || 0,
+      status: o.status || 'waiting',
+      staffCode: o.staff_name || `NV#${o.staff_id || ''}`,
+      createdAt: o.created_at ? new Date(o.created_at).getTime() : Date.now(),
+      items: (o.items || []).map((it) => {
+        const opts = Array.isArray(it.options) ? it.options : [];
+        const sizeOpt = opts.find((x) => String(x.name || '').startsWith('Size '));
+        const sugarOpt = opts.find((x) => String(x.name || '').startsWith('Đường '));
+        const iceOpt = opts.find((x) => String(x.name || '').startsWith('Đá '));
+        const toppings = opts.filter((x) => String(x.name || '').startsWith('Topping: ')).map((x) => ({
+          name: String(x.name).replace(/^Topping:\s*/, ''),
+          price: Number(x.price) || 0
+        }));
+        return {
+          product_id: it.product_id,
+          name: it.name,
+          qty: Number(it.quantity) || 1,
+          unitPrice: Number(it.unit_price) || 0,
+          size: sizeOpt ? sizeOpt.name.replace('Size ', '') : 'M',
+          sugar: sugarOpt ? sugarOpt.name.replace('Đường ', '') : '100%',
+          ice: iceOpt ? iceOpt.name.replace('Đá ', '') : '100%',
+          toppings
+        };
+      })
+    };
+  }
 
-    // Mặc định ban đầu hoàn toàn sạch (0 đơn) - chỉ khi gọi Backend API mới có đơn
+  async function loadMenuFromApi() {
+    try {
+      const res = await fetch(`${API_BASE}/menu`);
+      if (!res.ok) return;
+      const list = await res.json();
+      if (!Array.isArray(list) || list.length === 0) return;
+      const grouped = { all: [] };
+      list.forEach((p) => {
+        const item = {
+          id: p.id,
+          name: p.name,
+          desc: p.description || '',
+          price: Number(p.price) || 0,
+          tag: p.tag || '',
+          img: p.image_url || 'assets/images/logo.png',
+          category: p.category_code || 'other'
+        };
+        if (!grouped[item.category]) grouped[item.category] = [];
+        grouped[item.category].push(item);
+        grouped.all.push(item);
+      });
+      Object.keys(MENU).forEach((k) => delete MENU[k]);
+      Object.assign(MENU, grouped);
+      renderMenuGrid();
+    } catch (err) {
+      console.warn('Không tải được menu từ Backend, dùng menu tĩnh:', err);
+    }
+  }
+
+  async function loadOrders() {
+    if (currentStaff?.token) {
+      try {
+        const res = await fetch(`${API_BASE}/orders`, {
+          headers: { Authorization: `Bearer ${currentStaff.token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          orders = Array.isArray(data) ? data.map(normalizeOrder) : [];
+          updateQueueBadge();
+          renderQueue();
+          renderHistory();
+          return;
+        }
+      } catch (err) {
+        console.warn('Lỗi tải đơn hàng từ Backend API:', err);
+      }
+    }
     orders = [];
     renderQueue();
     renderHistory();
@@ -178,6 +248,7 @@
     if (nameEl) nameEl.textContent = `${currentStaff.name} (${currentStaff.code})`;
     if (shiftEl) shiftEl.textContent = `${currentStaff.shift} · Vào ca ${currentStaff.startedAt}`;
 
+    loadMenuFromApi();
     loadOrders();
     initOrderScreen();
     renderQueue();
@@ -188,15 +259,32 @@
   async function endShift() {
     const ok = await askConfirm(
       'Xác nhận kết thúc ca làm việc?',
-      'Bạn sẽ kết ca và trở về trang chủ BlueIsland Coffee.'
+      'Hệ thống sẽ chốt giờ ra ca, lưu doanh thu ca và đăng xuất khỏi tài khoản.'
     );
     if (!ok) return;
+
+    if (currentStaff?.token) {
+      try {
+        await fetch(`${API_BASE}/staff/shifts/close`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${currentStaff.token}`
+          },
+          body: JSON.stringify({ started_at_ts: currentStaff.startedAtTs || null })
+        });
+      } catch (err) {
+        console.warn('Không ghi được ca lên Backend:', err);
+      }
+    }
+
     currentStaff = null;
     localStorage.removeItem(STORAGE_KEYS.SESSION);
-    showToast('Đã kết ca làm việc.', 'info');
+    localStorage.removeItem('blueisland_user');
+    showToast('Đã chốt ca và đăng xuất.', 'success');
     setTimeout(() => {
       window.location.href = 'index.html';
-    }, 400);
+    }, 350);
   }
 
   document.getElementById('endShiftBtn')?.addEventListener('click', endShift);
@@ -535,6 +623,8 @@
       const note = document.getElementById('optNote')?.value.trim() || '';
       const toppings = TOPPINGS.filter((t) => selectedToppings.has(t.id));
       addItemToCart({
+        id: item.id,
+        product_id: Number(item.id) || null,
         name: item.name,
         basePrice: item.price,
         unitPrice: calcUnitPrice(),
@@ -850,56 +940,83 @@
   // Gửi pha chế (Order món)
   document.getElementById('submitOrder')?.addEventListener('click', async () => {
     if (cart.items.length === 0) return;
-    const { subtotal, discount, total } = calcCartTotals();
-    const newOrderData = {
+    const { discount, total } = calcCartTotals();
+    const apiPayload = {
+      order_type: cart.type,
+      table_code: cart.type === 'dine-in' ? cart.table : null,
+      customer_name: cart.customerName || (cart.type === 'dine-in' ? `Khách bàn ${cart.table}` : 'Khách lẻ'),
+      student_id: cart.studentId || null,
+      payment_method: cart.payMethod,
+      cash_received: cart.payMethod === 'cash' ? Math.max(cart.cashReceived, total) : total,
+      discount,
+      items: cart.items.map((it) => {
+        const opts = [];
+        if (it.size === 'L') opts.push({ name: 'Size L', price: 5000 });
+        if (it.sugar) opts.push({ name: `Đường ${it.sugar}`, price: 0 });
+        if (it.ice) opts.push({ name: `Đá ${it.ice}`, price: 0 });
+        (it.toppings || []).forEach((tp) => {
+          opts.push({ name: `Topping: ${tp.name}`, price: Number(tp.price) || 0 });
+        });
+        const matched = (MENU.all || []).find((m) => m.name === it.name && Number.isInteger(Number(m.id)));
+        const pid = Number(it.product_id) || Number(it.id) || (matched ? Number(matched.id) : 0);
+        return {
+          product_id: pid,
+          quantity: Number(it.qty) || 1,
+          options: opts
+        };
+      })
+    };
+
+    if (currentStaff?.token) {
+      try {
+        const res = await fetch(`${API_BASE}/orders`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${currentStaff.token}`
+          },
+          body: JSON.stringify(apiPayload)
+        });
+        const savedRaw = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const detailMsg = Array.isArray(savedRaw.detail)
+            ? savedRaw.detail.map((d) => d.msg || JSON.stringify(d)).join('; ')
+            : savedRaw.detail;
+          throw new Error(detailMsg || savedRaw.message || 'Không thể lưu đơn vào Backend');
+        }
+
+        const savedOrder = normalizeOrder(savedRaw);
+        orders.unshift(savedOrder);
+        resetCart();
+        setMobileCartOpen(false);
+        updateQueueBadge();
+        renderQueue();
+        renderHistory();
+        showToast(`Đã lưu và gửi đơn ${savedOrder.id} sang pha chế!`, 'success');
+        return;
+      } catch (err) {
+        showToast('Lỗi gửi đơn: ' + err.message, 'error');
+        return;
+      }
+    }
+
+    // Chế độ xem trước không đăng nhập: lưu tạm trên phiên giao diện
+    const { subtotal } = calcCartTotals();
+    const nextNum = 101 + orders.length;
+    const tempOrder = {
+      id: `BI-${nextNum}`,
       type: cart.type,
       table: cart.type === 'dine-in' ? cart.table : 'Mang đi',
-      customerName: cart.customerName || (cart.type === 'dine-in' ? `Khách bàn ${cart.table}` : 'Khách lẻ'),
+      customerName: apiPayload.customer_name,
       studentId: cart.studentId,
       payMethod: cart.payMethod,
       subtotal,
       discount,
       total,
-      cashReceived: cart.payMethod === 'cash' ? Math.max(cart.cashReceived, total) : total,
+      cashReceived: apiPayload.cash_received,
       status: 'waiting',
-      staffCode: currentStaff?.code || 'NV',
-      items: JSON.parse(JSON.stringify(cart.items))
-    };
-
-    /* =========================================================================
-       KẾT NỐI BACKEND API (Gửi đơn hàng lên Backend lưu vào Database):
-       -------------------------------------------------------------------------
-       try {
-         const res = await fetch('/api/orders', {
-           method: 'POST',
-           headers: {
-             'Content-Type': 'application/json',
-             'Authorization': `Bearer ${currentStaff?.token || ''}`
-           },
-           body: JSON.stringify(newOrderData)
-         });
-         const savedOrder = await res.json();
-         if (!res.ok) throw new Error(savedOrder.message || 'Không thể lưu đơn vào Backend');
-         
-         orders.unshift(savedOrder);
-         resetCart();
-         setMobileCartOpen(false);
-         updateQueueBadge();
-         renderQueue();
-         renderHistory();
-         showToast(`Đã lưu và gửi đơn ${savedOrder.id} sang pha chế!`, 'success');
-         return;
-       } catch (err) {
-         showToast('Lỗi gửi đơn: ' + err.message, 'error');
-         return;
-       }
-       ========================================================================= */
-
-    // Khi chưa kết nối Backend API: Đơn hiển thị tạm trong phiên làm việc, không lưu cứng vào máy
-    const nextNum = 101 + orders.length;
-    const tempOrder = {
-      ...newOrderData,
-      id: `BI-${nextNum}`,
+      staffCode: currentStaff?.code || 'PREVIEW',
+      items: JSON.parse(JSON.stringify(cart.items)),
       createdAt: Date.now()
     };
     orders.unshift(tempOrder);
@@ -908,7 +1025,7 @@
     updateQueueBadge();
     renderQueue();
     renderHistory();
-    showToast(`Đã gửi đơn ${tempOrder.id} (Phiên tạm thời)!`, 'success');
+    showToast(`Đã gửi đơn ${tempOrder.id} (Xem trước)!`, 'success');
   });
 
   /* ---------- 3. Tab Đơn đang xử lý (Queue) ---------- */
@@ -1014,10 +1131,30 @@
       .join('');
 
     board.querySelectorAll('[data-advance]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const order = orders.find((o) => o.id === btn.dataset.advance);
         if (!order) return;
-        order.status = btn.dataset.next;
+        const nextStatus = btn.dataset.next;
+        if (order.dbId && currentStaff?.token) {
+          try {
+            const res = await fetch(`${API_BASE}/orders/${order.dbId}/status`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${currentStaff.token}`
+              },
+              body: JSON.stringify({ status: nextStatus })
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || 'Không thể cập nhật trạng thái đơn');
+            }
+          } catch (err) {
+            showToast(err.message, 'error');
+            return;
+          }
+        }
+        order.status = nextStatus;
         saveOrders();
         renderQueue();
         showToast(`Đơn ${order.id} đã chuyển sang trạng thái tiếp theo.`, 'success');
@@ -1179,6 +1316,25 @@
       modal.close();
       const ok = await askConfirm(`Huỷ đơn ${order.id}?`, 'Đơn hàng này sẽ được đánh dấu Đã huỷ trong lịch sử ca.');
       if (!ok) return;
+      if (order.dbId && currentStaff?.token) {
+        try {
+          const res = await fetch(`${API_BASE}/orders/${order.dbId}/status`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${currentStaff.token}`
+            },
+            body: JSON.stringify({ status: 'cancelled' })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || 'Không thể huỷ đơn');
+          }
+        } catch (err) {
+          showToast(err.message, 'error');
+          return;
+        }
+      }
       order.status = 'cancelled';
       saveOrders();
       renderQueue();

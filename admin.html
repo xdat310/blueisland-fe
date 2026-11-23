@@ -52,9 +52,9 @@
 
 <body class="bg-foam font-sans text-ink antialiased">
 
-  <!-- Banner chế độ xem trước (chỉ hiện khi ?preview=1 và USE_MOCK = true) -->
+  <!-- Banner chế độ xem trước (chỉ hiện khi ?preview=1) -->
   <div id="previewBanner" class="adm-preview-banner" role="status" hidden>
-    <i data-lucide="eye" class="h-4 w-4"></i> Chế độ xem trước – dữ liệu giả
+    <i data-lucide="eye" class="h-4 w-4"></i> Chế độ xem trước giao diện (không cần đăng nhập)
   </div>
 
   <!-- Toàn bộ giao diện ẩn cho tới khi kiểm tra quyền xong -->
@@ -80,6 +80,7 @@
           <li><a href="#orders" class="adm-nav-link" data-view="orders"><i data-lucide="receipt" class="h-5 w-5"></i> Đơn hàng</a></li>
           <li><a href="#menu" class="adm-nav-link" data-view="menu"><i data-lucide="coffee" class="h-5 w-5"></i> Thực đơn</a></li>
           <li><a href="#staff" class="adm-nav-link" data-view="staff"><i data-lucide="users" class="h-5 w-5"></i> Nhân viên</a></li>
+          <li><a href="#customers" class="adm-nav-link" data-view="customers"><i data-lucide="user-check" class="h-5 w-5"></i> Khách hàng</a></li>
           <li><a href="#reviews" class="adm-nav-link" data-view="reviews"><i data-lucide="star" class="h-5 w-5"></i> Đánh giá</a></li>
           <li><a href="#settings" class="adm-nav-link" data-view="settings"><i data-lucide="settings" class="h-5 w-5"></i> Cài đặt</a></li>
         </ul>
@@ -124,30 +125,170 @@
       </header>
 
       <main id="main" class="mx-auto max-w-[1440px] px-4 py-6 lg:px-6" tabindex="-1">
-        <!-- Mỗi view là một section; admin.js bật/tắt theo hash. Nội dung chi tiết làm ở các giai đoạn sau. -->
+        <!-- 1. TỔNG QUAN -->
         <section id="view-dashboard" data-view-panel="dashboard" aria-labelledby="h-dashboard" hidden>
-          <h1 id="h-dashboard" class="text-2xl font-extrabold text-deep">Tổng quan</h1>
-          <div data-placeholder="Doanh thu, KPI, biểu đồ, top món (giai đoạn 4)"></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 id="h-dashboard" class="text-2xl font-extrabold text-deep">Tổng quan kinh doanh</h1>
+              <p class="text-sm text-slate-600">Theo dõi doanh thu, đơn hàng và món bán chạy theo thời gian thực.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl border border-mist bg-white p-1" role="group" aria-label="Chọn nhanh khoảng thời gian" id="dashPresetGroup">
+                <button type="button" data-preset="today" class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer">Hôm nay</button>
+                <button type="button" data-preset="7d" class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer">7 ngày</button>
+                <button type="button" data-preset="30d" class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer">30 ngày</button>
+                <button type="button" data-preset="custom" class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer">Tuỳ chọn</button>
+              </div>
+              <div id="dashCustomDates" class="flex flex-wrap items-center gap-2" hidden>
+                <input type="date" id="dashFrom" class="pos-input !w-auto !py-1.5 text-xs" aria-label="Từ ngày" />
+                <span class="text-xs font-semibold text-slate-500">đến</span>
+                <input type="date" id="dashTo" class="pos-input !w-auto !py-1.5 text-xs" aria-label="Đến ngày" />
+                <button type="button" id="dashApplyCustom" class="btn-primary !py-1.5 !px-3 text-xs">Áp dụng</button>
+              </div>
+            </div>
+          </div>
+          <div id="dashboardBody" class="mt-6"></div>
         </section>
+
+        <!-- 2. ĐƠN HÀNG -->
         <section id="view-orders" data-view-panel="orders" aria-labelledby="h-orders" hidden>
-          <h1 id="h-orders" class="text-2xl font-extrabold text-deep">Đơn hàng</h1>
-          <div data-placeholder="Bảng đơn hàng, bộ lọc, chi tiết, huỷ đơn, xuất CSV (giai đoạn 5)"></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 id="h-orders" class="text-2xl font-extrabold text-deep">Quản lý đơn hàng</h1>
+              <p class="text-sm text-slate-600">Tra cứu chi tiết, huỷ đơn có lý do, in lại hoá đơn và xuất báo cáo CSV.</p>
+            </div>
+            <button type="button" id="exportCsvBtn" class="pos-btn-ghost self-start sm:self-auto">
+              <i data-lucide="download" class="h-4 w-4"></i> Xuất CSV
+            </button>
+          </div>
+
+          <form id="ordersFilterForm" class="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-mist bg-white p-4 shadow-sea sm:grid-cols-2 lg:grid-cols-6">
+            <div>
+              <label for="ordSearch" class="pos-label">Tìm mã đơn / bàn</label>
+              <input type="search" id="ordSearch" class="pos-input" placeholder="VD: BI-2611..." />
+            </div>
+            <div>
+              <label for="ordFrom" class="pos-label">Từ ngày</label>
+              <input type="date" id="ordFrom" class="pos-input" />
+            </div>
+            <div>
+              <label for="ordTo" class="pos-label">Đến ngày</label>
+              <input type="date" id="ordTo" class="pos-input" />
+            </div>
+            <div>
+              <label for="ordStatus" class="pos-label">Trạng thái</label>
+              <select id="ordStatus" class="pos-input">
+                <option value="">Tất cả trạng thái</option>
+                <option value="completed">Hoàn tất</option>
+                <option value="preparing">Đang pha chế</option>
+                <option value="waiting">Chờ pha chế</option>
+                <option value="cancelled">Đã huỷ</option>
+              </select>
+            </div>
+            <div>
+              <label for="ordPay" class="pos-label">Thanh toán</label>
+              <select id="ordPay" class="pos-input">
+                <option value="">Tất cả</option>
+                <option value="cash">Tiền mặt</option>
+                <option value="transfer">Chuyển khoản</option>
+              </select>
+            </div>
+            <div>
+              <label for="ordStaff" class="pos-label">Nhân viên</label>
+              <select id="ordStaff" class="pos-input">
+                <option value="">Tất cả nhân viên</option>
+              </select>
+            </div>
+          </form>
+
+          <div id="ordersBody" class="mt-5"></div>
         </section>
+
+        <!-- 3. THỰC ĐƠN -->
         <section id="view-menu" data-view-panel="menu" aria-labelledby="h-menu" hidden>
-          <h1 id="h-menu" class="text-2xl font-extrabold text-deep">Thực đơn</h1>
-          <div data-placeholder="Danh sách món, thêm/sửa/xoá, topping & tuỳ chọn (giai đoạn 6)"></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 id="h-menu" class="text-2xl font-extrabold text-deep">Quản lý thực đơn</h1>
+              <p class="text-sm text-slate-600">Cập nhật đồ uống, trạng thái hết hàng, topping và phụ thu size L.</p>
+            </div>
+            <button type="button" id="addDishBtn" class="btn-primary self-start sm:self-auto">
+              <i data-lucide="plus" class="h-4 w-4"></i> Thêm món mới
+            </button>
+          </div>
+
+          <div class="mt-5 flex flex-col gap-3 rounded-2xl border border-mist bg-white p-4 shadow-sea lg:flex-row lg:items-center lg:justify-between">
+            <div id="menuCatTabs" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Danh mục món"></div>
+            <div class="relative w-full lg:w-72">
+              <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              <input type="search" id="menuSearch" class="pos-input !pl-9" placeholder="Tìm món (không dấu)..." aria-label="Tìm món trong thực đơn" />
+            </div>
+          </div>
+
+          <div id="menuBody" class="mt-5"></div>
+          <div id="toppingsBody" class="mt-6"></div>
         </section>
+
+        <!-- 4. NHÂN VIÊN -->
         <section id="view-staff" data-view-panel="staff" aria-labelledby="h-staff" hidden>
-          <h1 id="h-staff" class="text-2xl font-extrabold text-deep">Nhân viên</h1>
-          <div data-placeholder="Tài khoản nhân viên, đặt lại mật khẩu, lịch sử ca (giai đoạn 7)"></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 id="h-staff" class="text-2xl font-extrabold text-deep">Nhân viên &amp; Lịch sử ca</h1>
+              <p class="text-sm text-slate-600">Quản lý tài khoản nhân viên POS, cấp lại mật khẩu tạm và theo dõi ca làm việc.</p>
+            </div>
+            <button type="button" id="addStaffBtn" class="btn-primary self-start sm:self-auto">
+              <i data-lucide="user-plus" class="h-4 w-4"></i> Thêm nhân viên
+            </button>
+          </div>
+
+          <div id="staffBody" class="mt-5"></div>
+          <div id="shiftsBody" class="mt-6"></div>
         </section>
+
+        <!-- 4B. KHÁCH HÀNG -->
+        <section id="view-customers" data-view-panel="customers" aria-labelledby="h-customers" hidden>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 id="h-customers" class="text-2xl font-extrabold text-deep">Tài khoản khách hàng</h1>
+              <p class="text-sm text-slate-600">Danh sách khách hàng đã đăng ký, lịch sử chi tiêu và quản lý trạng thái tài khoản.</p>
+            </div>
+            <div class="relative w-full sm:w-72">
+              <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              <input type="search" id="custSearch" class="pos-input !pl-9" placeholder="Tìm tên, username, email..." aria-label="Tìm khách hàng" />
+            </div>
+          </div>
+          <div id="customersBody" class="mt-5"></div>
+        </section>
+
+        <!-- 5. ĐÁNH GIÁ -->
         <section id="view-reviews" data-view-panel="reviews" aria-labelledby="h-reviews" hidden>
-          <h1 id="h-reviews" class="text-2xl font-extrabold text-deep">Đánh giá</h1>
-          <div data-placeholder="Đánh giá của khách, lọc theo sao, ẩn/hiện (giai đoạn 8)"></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 id="h-reviews" class="text-2xl font-extrabold text-deep">Đánh giá của khách hàng</h1>
+              <p class="text-sm text-slate-600">Kiểm duyệt và chọn đánh giá hiển thị trên trang chủ.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="reviewStarFilter" class="text-xs font-bold uppercase tracking-wider text-slate-500">Lọc theo sao</label>
+              <select id="reviewStarFilter" class="pos-input !w-auto">
+                <option value="">Tất cả số sao</option>
+                <option value="5">5 sao</option>
+                <option value="4">4 sao</option>
+                <option value="3">3 sao</option>
+                <option value="2">2 sao</option>
+                <option value="1">1 sao</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="reviewsBody" class="mt-5"></div>
         </section>
+
+        <!-- 6. CÀI ĐẶT -->
         <section id="view-settings" data-view-panel="settings" aria-labelledby="h-settings" hidden>
-          <h1 id="h-settings" class="text-2xl font-extrabold text-deep">Cài đặt</h1>
-          <div data-placeholder="Thông tin quán, số bàn, ưu đãi SV, chuyển khoản (giai đoạn 8)"></div>
+          <div>
+            <h1 id="h-settings" class="text-2xl font-extrabold text-deep">Cài đặt hệ thống</h1>
+            <p class="text-sm text-slate-600">Thông tin quán, ưu đãi sinh viên và tài khoản nhận chuyển khoản VietQR.</p>
+          </div>
+          <div id="settingsBody" class="mt-5"></div>
         </section>
       </main>
     </div>
@@ -168,14 +309,187 @@
     </form>
   </dialog>
 
+  <!-- Chi tiết đơn hàng -->
+  <dialog id="orderDetailModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="orderDetailTitle">
+    <div id="orderDetailContent" class="p-5 sm:p-6"></div>
+  </dialog>
+
+  <!-- Huỷ đơn (bắt buộc nhập lý do) -->
+  <dialog id="cancelOrderModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="cancelOrderTitle">
+    <form id="cancelOrderForm" class="p-5 sm:p-6" novalidate>
+      <h2 id="cancelOrderTitle" class="text-lg font-extrabold text-deep">Huỷ đơn hàng</h2>
+      <p id="cancelOrderSub" class="mt-1 text-sm text-slate-600"></p>
+      <div class="mt-4">
+        <label for="cancelReasonInput" class="pos-label">Lý do huỷ đơn <span class="text-[#E63946]">*</span></label>
+        <textarea id="cancelReasonInput" rows="3" class="pos-input !h-auto py-2" placeholder="VD: Khách đổi món, hết nguyên liệu..."></textarea>
+        <p id="cancelReasonErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+      </div>
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" id="cancelOrderClose" class="pos-btn-ghost flex-1 justify-center">Đóng</button>
+        <button type="submit" class="pos-btn-danger flex-1 justify-center">Xác nhận huỷ đơn</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Thêm / Sửa món -->
+  <dialog id="dishModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="dishModalTitle">
+    <form id="dishForm" class="p-5 sm:p-6" novalidate>
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="dishModalTitle" class="text-lg font-extrabold text-deep">Thêm món mới</h2>
+        <button type="button" id="dishModalClose" class="pos-icon-btn" aria-label="Đóng">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="dishName" class="pos-label">Tên món <span class="text-[#E63946]">*</span></label>
+          <input type="text" id="dishName" class="pos-input" placeholder="VD: Santorini blue soda" />
+          <p id="dishNameErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="dishCategory" class="pos-label">Danh mục <span class="text-[#E63946]">*</span></label>
+            <select id="dishCategory" class="pos-input"></select>
+            <p id="dishCategoryErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+          </div>
+          <div>
+            <label for="dishPrice" class="pos-label">Giá bán (VNĐ) <span class="text-[#E63946]">*</span></label>
+            <input type="text" inputmode="numeric" id="dishPrice" class="pos-input tabular-nums" placeholder="25.000đ" />
+            <p id="dishPriceErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="dishTag" class="pos-label">Nhãn nổi bật</label>
+            <input type="text" id="dishTag" class="pos-input" placeholder="Signature, Best seller..." />
+          </div>
+          <div>
+            <label for="dishImg" class="pos-label">URL hình ảnh</label>
+            <input type="url" id="dishImg" class="pos-input" placeholder="https://..." />
+          </div>
+        </div>
+        <div id="dishImgPreviewWrap" class="flex items-center gap-3 rounded-2xl border border-mist bg-foam p-2.5" hidden>
+          <img id="dishImgPreview" src="" alt="Xem trước ảnh món" class="h-14 w-14 rounded-xl object-cover bg-white" />
+          <span class="text-xs text-slate-600">Xem trước ảnh món</span>
+        </div>
+        <div>
+          <label for="dishDesc" class="pos-label">Mô tả ngắn</label>
+          <textarea id="dishDesc" rows="2" class="pos-input !h-auto py-2" placeholder="Mô tả hương vị đồ uống..."></textarea>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" id="dishModalCancel" class="pos-btn-ghost flex-1 justify-center">Huỷ</button>
+        <button type="submit" class="btn-primary flex-1 justify-center">Lưu món</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Thêm / Sửa Topping -->
+  <dialog id="toppingModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="toppingModalTitle">
+    <form id="toppingForm" class="p-5 sm:p-6" novalidate>
+      <h2 id="toppingModalTitle" class="text-lg font-extrabold text-deep">Thêm topping</h2>
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="tpName" class="pos-label">Tên topping <span class="text-[#E63946]">*</span></label>
+          <input type="text" id="tpName" class="pos-input" placeholder="VD: Kem cheese" />
+          <p id="tpNameErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+        <div>
+          <label for="tpPrice" class="pos-label">Giá (VNĐ) <span class="text-[#E63946]">*</span></label>
+          <input type="text" inputmode="numeric" id="tpPrice" class="pos-input tabular-nums" placeholder="8.000đ" />
+          <p id="tpPriceErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" id="tpModalCancel" class="pos-btn-ghost flex-1 justify-center">Huỷ</button>
+        <button type="submit" class="btn-primary flex-1 justify-center">Lưu</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Thêm / Sửa Nhân viên -->
+  <dialog id="staffModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="staffModalTitle">
+    <form id="staffForm" class="p-5 sm:p-6" novalidate>
+      <h2 id="staffModalTitle" class="text-lg font-extrabold text-deep">Thêm nhân viên</h2>
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="stCode" class="pos-label">Mã nhân viên <span class="text-[#E63946]">*</span></label>
+          <input type="text" id="stCode" class="pos-input uppercase" placeholder="VD: NV005" />
+          <p id="stCodeErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+        <div>
+          <label for="stName" class="pos-label">Họ và tên <span class="text-[#E63946]">*</span></label>
+          <input type="text" id="stName" class="pos-input" placeholder="VD: Nguyễn Thu Hà" />
+          <p id="stNameErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+        <div>
+          <label for="stPhone" class="pos-label">Số điện thoại <span class="text-[#E63946]">*</span></label>
+          <input type="tel" id="stPhone" class="pos-input tabular-nums" placeholder="0901234567" />
+          <p id="stPhoneErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+        <div>
+          <label for="stShift" class="pos-label">Ca mặc định</label>
+          <select id="stShift" class="pos-input">
+            <option value="Ca sáng (07:00 - 15:00)">Ca sáng (07:00 - 15:00)</option>
+            <option value="Ca chiều (15:00 - 23:00)">Ca chiều (15:00 - 23:00)</option>
+            <option value="Ca gãy (10:00 - 18:00)">Ca gãy (10:00 - 18:00)</option>
+            <option value="Ca tối (17:00 - 23:00)">Ca tối (17:00 - 23:00)</option>
+          </select>
+        </div>
+        <div>
+          <label for="stPassword" id="stPasswordLabel" class="pos-label">Mật khẩu đăng nhập <span class="text-[#E63946]">*</span></label>
+          <input type="password" id="stPassword" class="pos-input" placeholder="Nhập mật khẩu (tối thiểu 4 ký tự)" autocomplete="new-password" />
+          <p id="stPasswordErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" id="staffModalCancel" class="pos-btn-ghost flex-1 justify-center">Huỷ</button>
+        <button type="submit" class="btn-primary flex-1 justify-center">Lưu nhân viên</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Đặt mật khẩu mới cho nhân viên -->
+  <dialog id="resetPassModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="resetPassTitle">
+    <form id="resetPassForm" class="p-5 sm:p-6" novalidate>
+      <h2 id="resetPassTitle" class="text-lg font-extrabold text-deep">Đặt mật khẩu mới</h2>
+      <p id="resetPassSub" class="mt-1 text-sm text-slate-600"></p>
+      <div class="mt-4">
+        <label for="rpNewPassword" class="pos-label">Mật khẩu mới <span class="text-[#E63946]">*</span></label>
+        <input type="password" id="rpNewPassword" class="pos-input" placeholder="Tối thiểu 4 ký tự" autocomplete="new-password" />
+        <p id="rpNewPasswordErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
+      </div>
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" id="resetPassCancel" class="pos-btn-ghost flex-1 justify-center">Huỷ</button>
+        <button type="submit" class="btn-primary flex-1 justify-center">Lưu mật khẩu</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Khung in hoá đơn -->
+  <div id="printReceiptArea" class="pos-print-area" aria-hidden="true"></div>
+
   <!-- Toast -->
   <div id="toastRegion" class="pos-toast-region" aria-live="polite" aria-atomic="false"></div>
 
-  <!-- Icons (pin version) -->
+  <!-- Icons & Charts (pin version) -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="assets/js/menu-data.js"></script>
-  <script src="assets/js/api.js"></script>
-  <script src="assets/js/admin.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="assets/js/menu-data.js?v=20261123j"></script>
+  <script src="assets/js/api.js?v=20261123j"></script>
+  <script src="assets/js/admin.js?v=20261123j"></script>
 </body>
 
 </html>

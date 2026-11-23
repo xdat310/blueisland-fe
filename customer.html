@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đặt món | BlueIsland Coffee</title>
+  <meta name="description" content="Đặt đồ uống trực tuyến tại BlueIsland Coffee - Không gian Santorini giữa lòng Thăng Long." />
+  <meta name="theme-color" content="#0369A1" />
+  <link rel="icon" type="image/png" href="assets/images/logo.png" />
+  <script>document.documentElement.classList.add('js');</script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Grandstander:wght@700;800&family=Patrick+Hand&family=Playfair+Display:ital,wght@1,500&display=swap"
+    rel="stylesheet" />
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            deep: '#0C4A6E',
+            ocean: '#0369A1',
+            lagoon: '#06B6D4',
+            shallow: '#E0F2FE',
+            foam: '#F0F9FF',
+            ink: '#0F172A',
+            mist: '#E2E8F0',
+          },
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', '"Noto Sans"', 'sans-serif'],
+            accent: ['"Playfair Display"', 'serif'],
+            logo: ['"Grandstander"', '"Patrick Hand"', 'cursive'],
+          },
+          boxShadow: {
+            sea: '0 10px 30px -10px rgba(3,105,161,0.25)',
+            'sea-lg': '0 20px 45px -15px rgba(3,105,161,0.35)',
+          },
+          maxWidth: { container: '72rem' },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+
+<body class="bg-foam font-sans text-ink antialiased">
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="sticky top-0 z-40 border-b border-mist bg-white/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 lg:px-6">
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="flex items-center gap-2" aria-label="Về trang chủ BlueIsland">
+          <img src="assets/images/logo.png" alt="Logo BlueIsland" class="h-10 w-auto object-contain" />
+          <span class="inline-block origin-left scale-y-110 font-logo text-lg font-extrabold uppercase tracking-wider text-[#142274]">
+            BLUE <span class="text-[#E63946]">ISLAND</span>
+          </span>
+        </a>
+
+        <nav class="ml-2 flex items-center gap-1 rounded-full border border-mist bg-foam p-1" role="tablist" aria-label="Điều hướng khách hàng" id="custTabs">
+          <button type="button" role="tab" data-tab="order" aria-selected="true"
+            class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer bg-[#142274] text-white">
+            <i data-lucide="coffee" class="h-3.5 w-3.5"></i> Đặt món
+          </button>
+          <button type="button" role="tab" data-tab="orders" aria-selected="false"
+            class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer text-deep hover:bg-white">
+            <i data-lucide="receipt" class="h-3.5 w-3.5"></i> Đơn của tôi
+            <span id="myOrdersBadge" class="pos-badge" hidden>0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <a href="index.html" class="hidden sm:inline-flex pos-btn-ghost !py-1.5 !px-3 text-xs">
+          <i data-lucide="home" class="h-3.5 w-3.5"></i> Trang chủ
+        </a>
+        <div id="custAuthArea"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN ===================== -->
+  <main class="mx-auto max-w-[1440px] px-4 py-6 pb-24 lg:px-6 lg:pb-8">
+
+    <!-- PANEL 1: ĐẶT MÓN -->
+    <section id="panelOrder" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Thực đơn bên trái -->
+      <div class="lg:col-span-8">
+        <!-- Banner Santorini -->
+        <div class="rounded-2xl border border-mist bg-gradient-to-r from-[#142274] via-deep to-ocean p-5 text-white shadow-sea">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-shallow">
+                <i data-lucide="waves" class="h-3.5 w-3.5"></i> BlueIsland Coffee · Đại học Thăng Long
+              </p>
+              <h1 class="mt-2 text-xl font-extrabold sm:text-2xl">Chọn đồ uống yêu thích của bạn</h1>
+              <p class="mt-0.5 text-xs text-shallow/90 sm:text-sm">Đặt trước tại bàn hoặc mang đi · Nhập mã sinh viên để giảm ngay 10%.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bộ lọc danh mục + Tìm kiếm -->
+        <div class="mt-4 flex flex-col gap-3 rounded-2xl border border-mist bg-white p-3.5 shadow-sea sm:flex-row sm:items-center sm:justify-between">
+          <div id="catTabs" class="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0" role="tablist" aria-label="Danh mục đồ uống"></div>
+          <div class="relative w-full sm:w-64 shrink-0">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            <input type="search" id="menuSearch" class="pos-input !pl-9" placeholder="Tìm món (không dấu)..." aria-label="Tìm đồ uống" />
+          </div>
+        </div>
+
+        <!-- Lưới món -->
+        <div id="menuGrid" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
+        <div id="menuEmpty" class="mt-4 hidden rounded-2xl border border-dashed border-mist bg-white p-10 text-center">
+          <p class="font-bold text-deep">Không tìm thấy đồ uống phù hợp</p>
+          <p class="mt-1 text-sm text-slate-500">Thử chọn danh mục khác hoặc xoá từ khoá tìm kiếm.</p>
+        </div>
+      </div>
+
+      <!-- Giỏ hàng bên phải -->
+      <aside id="cartPanel" class="pos-cart-panel lg:col-span-4 lg:sticky lg:top-20 lg:self-start rounded-2xl border border-mist bg-white p-5 shadow-sea-lg">
+        <div class="flex items-center justify-between border-b border-mist pb-3">
+          <h2 class="flex items-center gap-2 text-base font-extrabold text-deep">
+            <i data-lucide="shopping-bag" class="h-4 w-4 text-ocean"></i> Giỏ hàng của bạn
+          </h2>
+          <button type="button" id="cartClose" class="pos-icon-btn lg:hidden" aria-label="Đóng giỏ hàng">
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+
+        <!-- Hình thức phục vụ -->
+        <div class="mt-3">
+          <p class="pos-label">Hình thức nhận món</p>
+          <div class="pos-seg" id="serviceTypeSeg">
+            <button type="button" data-type="dine-in" aria-pressed="true"><i data-lucide="armchair" class="h-3.5 w-3.5"></i> Tại quán</button>
+            <button type="button" data-type="takeaway" aria-pressed="false"><i data-lucide="shopping-bag" class="h-3.5 w-3.5"></i> Mang đi</button>
+          </div>
+        </div>
+
+        <div id="tableSelectWrap" class="mt-3">
+          <label for="tableSelect" class="pos-label">Chọn số bàn</label>
+          <select id="tableSelect" class="pos-input"></select>
+        </div>
+
+        <div class="mt-3">
+          <label for="studentId" class="pos-label">Mã sinh viên (giảm 10%)</label>
+          <input type="text" id="studentId" class="pos-input uppercase" placeholder="VD: A51008 (không bắt buộc)" />
+        </div>
+
+        <!-- Danh sách món -->
+        <div id="cartItems" class="mt-4 max-h-60 space-y-2 overflow-y-auto pr-1"></div>
+
+        <!-- Thanh toán -->
+        <div class="mt-4 border-t border-mist pt-3">
+          <p class="pos-label">Phương thức thanh toán</p>
+          <div class="pos-seg" id="payMethodSeg">
+            <button type="button" data-pay="cash" aria-pressed="true"><i data-lucide="banknote" class="h-3.5 w-3.5"></i> Tiền mặt tại quầy</button>
+            <button type="button" data-pay="transfer" aria-pressed="false"><i data-lucide="qr-code" class="h-3.5 w-3.5"></i> Chuyển khoản</button>
+          </div>
+          <div id="transferHint" class="mt-2 hidden rounded-xl border border-shallow bg-foam p-2.5 text-xs text-deep">
+            <p class="font-bold">Chuyển khoản VietQR · MB Bank</p>
+            <p class="mt-0.5 text-slate-600">STK: <strong class="font-mono">999988886666</strong> · BLUEISLAND COFFEE</p>
+          </div>
+        </div>
+
+        <dl id="cartTotals" class="mt-3 space-y-1.5 border-t border-mist pt-3 text-sm"></dl>
+
+        <div class="mt-4 flex flex-col gap-2">
+          <button type="button" id="submitOrder" class="btn-primary w-full justify-center py-3" disabled>
+            <i data-lucide="send" class="h-4 w-4"></i> Đặt món ngay
+          </button>
+          <button type="button" id="clearCartBtn" class="pos-btn-ghost w-full justify-center text-xs" disabled>
+            Xoá giỏ hàng
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- PANEL 2: ĐƠN CỦA TÔI -->
+    <section id="panelOrders" class="hidden" hidden>
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 class="text-2xl font-extrabold text-deep">Đơn hàng của tôi</h1>
+          <p class="text-sm text-slate-600">Theo dõi tiến độ pha chế và lịch sử đặt món của bạn.</p>
+        </div>
+        <button type="button" id="refreshMyOrders" class="pos-btn-ghost self-start sm:self-auto">
+          <i data-lucide="rotate-cw" class="h-4 w-4"></i> Làm mới
+        </button>
+      </div>
+      <div id="myOrdersBody" class="mt-5"></div>
+    </section>
+
+  </main>
+
+  <!-- Thanh giỏ hàng mobile -->
+  <div id="cartOverlay" class="pos-cart-overlay lg:hidden"></div>
+  <div class="fixed inset-x-0 bottom-0 z-30 border-t border-mist bg-white p-3 shadow-sea-lg lg:hidden">
+    <button type="button" id="cartBar" class="btn-primary flex w-full items-center justify-between px-4 py-2.5" aria-expanded="false">
+      <span class="flex items-center gap-2 text-sm font-bold">
+        <i data-lucide="shopping-bag" class="h-4 w-4"></i>
+        <span id="mobileCartCount">0 món</span>
+      </span>
+      <span id="mobileCartTotal" class="font-extrabold tabular-nums">0đ</span>
+    </button>
+  </div>
+
+  <!-- ===================== MODAL CHỌN TUỲ CHỌN MÓN ===================== -->
+  <dialog id="optionModal"
+    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    aria-labelledby="optionTitle">
+    <div id="optionModalBody" class="p-5 sm:p-6"></div>
+  </dialog>
+
+  <!-- ===================== MODAL ĐĂNG NHẬP / ĐĂNG KÝ ===================== -->
+  <dialog id="authModal" class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm" aria-labelledby="authModalTitle">
+    <div class="relative p-6 sm:p-8">
+      <button id="authCloseBtn" type="button" class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-foam text-deep hover:bg-shallow cursor-pointer" aria-label="Đóng">
+        <i data-lucide="x" class="h-4 w-4"></i>
+      </button>
+
+      <div class="flex flex-col items-center text-center">
+        <img src="assets/images/logo.png" alt="Logo BlueIsland" class="h-12 w-auto object-contain mb-2" />
+        <h3 id="authModalTitle" class="font-logo text-xl font-extrabold tracking-wider text-[#142274]">BLUE <span class="text-[#E63946]">ISLAND</span></h3>
+        <p class="text-xs text-slate-500 mt-1">Đăng nhập hoặc tạo tài khoản để đặt món nhanh chóng</p>
+      </div>
+
+      <div class="mt-5 grid grid-cols-2 rounded-2xl bg-foam p-1 border border-mist">
+        <button type="button" id="tabLogin" class="rounded-xl py-2 text-xs font-bold transition-all bg-white text-deep shadow-sm cursor-pointer">Đăng nhập</button>
+        <button type="button" id="tabRegister" class="rounded-xl py-2 text-xs font-semibold text-slate-600 transition-all hover:text-deep cursor-pointer">Đăng ký</button>
+      </div>
+
+      <form id="formLogin" class="mt-5 space-y-3.5">
+        <div>
+          <label class="pos-label" for="loginEmail">Tên đăng nhập / Email</label>
+          <input type="text" id="loginEmail" required placeholder="VD: minhanh123" class="pos-input" />
+        </div>
+        <div>
+          <label class="pos-label" for="loginPassword">Mật khẩu</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••" class="pos-input" />
+        </div>
+        <div id="loginErrorMsg" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600"></div>
+        <button type="submit" class="btn-primary w-full justify-center py-2.5">
+          <i data-lucide="log-in" class="h-4 w-4"></i> Đăng nhập ngay
+        </button>
+      </form>
+
+      <form id="formRegister" class="mt-5 space-y-3 hidden">
+        <div>
+          <label class="pos-label" for="regName">Họ và tên</label>
+          <input type="text" id="regName" required placeholder="Nguyễn Văn A" class="pos-input" />
+        </div>
+        <div>
+          <label class="pos-label" for="regUsername">Tên đăng nhập</label>
+          <input type="text" id="regUsername" required placeholder="VD: minhanh123 (viết liền, không dấu)" class="pos-input" />
+        </div>
+        <div>
+          <label class="pos-label" for="regEmail">Email (tuỳ chọn)</label>
+          <input type="email" id="regEmail" placeholder="abc@gmail.com" class="pos-input" />
+        </div>
+        <div>
+          <label class="pos-label" for="regPassword">Mật khẩu</label>
+          <input type="password" id="regPassword" required minlength="6" placeholder="Tối thiểu 6 ký tự" class="pos-input" />
+        </div>
+        <div id="regErrorMsg" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600"></div>
+        <button type="submit" class="btn-primary w-full justify-center py-2.5">
+          <i data-lucide="user-plus" class="h-4 w-4"></i> Tạo tài khoản &amp; Đặt món
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Toast -->
+  <div id="toastRegion" class="pos-toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="assets/js/menu-data.js?v=20261123h"></script>
+  <script src="assets/js/customer.js?v=20261123h"></script>
+</body>
+
+</html>

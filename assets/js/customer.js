@@ -1,0 +1,874 @@
+/* =========================================================
+   BlueIsland Coffee – Trang Đặt món Khách hàng (customer.js)
+   Kết nối trực tiếp Backend FastAPI:
+   - GET  /api/menu
+   - POST /api/auth/login & /api/auth/register
+   - POST /api/orders
+   - GET  /api/customer/orders
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const SESSION_KEY = 'bi_pos_session';
+  const USER_KEY = 'blueisland_user';
+  const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
+
+  const CATEGORIES = [
+    { id: 'all', label: 'Tất cả' },
+    { id: 'special', label: 'Signature' },
+    { id: 'espresso', label: 'Café máy' },
+    { id: 'coffee', label: 'Cà phê Việt' },
+    { id: 'tea', label: 'Trà trái cây' },
+    { id: 'ice', label: 'Đá xay' },
+    { id: 'juice', label: 'Nước ép & Sinh tố' },
+    { id: 'other', label: 'Khác' }
+  ];
+
+  const TOPPINGS = [
+    { id: 'tran-chau', name: 'Trân châu trắng', price: 5000 },
+    { id: 'thach-dua', name: 'Thạch dừa', price: 5000 },
+    { id: 'kem-cheese', name: 'Kem cheese', price: 8000 },
+    { id: 'dao-mieng', name: 'Đào miếng', price: 10000 }
+  ];
+
+  const fmtPrice = (n) => Math.round(Number(n || 0)).toLocaleString('vi-VN') + 'đ';
+  const esc = (s) =>
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const stripVN = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+
+  function renderIcons() {
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function showToast(msg, type = 'info') {
+    const region = document.getElementById('toastRegion');
+    if (!region) return;
+    const colors =
+      type === 'success'
+        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+        : type === 'error'
+        ? 'border-red-200 bg-red-50 text-red-900'
+        : 'border-shallow bg-white text-deep';
+    const icon = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'bell';
+    const toast = document.createElement('div');
+    toast.className = `flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-sea-lg transition-opacity ${colors}`;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.innerHTML = `<i data-lucide="${icon}" class="h-4 w-4 shrink-0"></i><span>${esc(msg)}</span>`;
+    region.appendChild(toast);
+    renderIcons();
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 250);
+    }, 3200);
+  }
+
+  /* ---------- Session & Auth ---------- */
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession(sessionObj) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionObj));
+    localStorage.setItem(USER_KEY, JSON.stringify(sessionObj));
+    renderAuthHeader();
+  }
+
+  function clearSession() {
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(USER_KEY);
+    renderAuthHeader();
+  }
+
+  function renderAuthHeader() {
+    const area = document.getElementById('custAuthArea');
+    const sess = getSession();
+    if (!area) return;
+    if (sess && sess.token) {
+      const initials = String(sess.name || 'KH')
+        .trim()
+        .split(/\s+/)
+        .map((p) => p[0])
+        .slice(-2)
+        .join('')
+        .toUpperCase();
+      area.innerHTML = `
+        <div class="flex items-center gap-2 rounded-full border border-mist bg-white px-3 py-1 shadow-sm">
+          <span class="avatar !h-7 !w-7 !text-xs">${esc(initials)}</span>
+          <span class="max-w-[130px] truncate text-xs font-bold text-deep">${esc(sess.name)}</span>
+          <button type="button" id="custLogoutBtn" class="ml-1 text-slate-400 hover:text-red-500 cursor-pointer p-0.5" title="Đăng xuất" aria-label="Đăng xuất">
+            <i data-lucide="log-out" class="h-3.5 w-3.5"></i>
+          </button>
+        </div>`;
+      document.getElementById('custLogoutBtn')?.addEventListener('click', () => {
+        clearSession();
+        showToast('Đã đăng xuất tài khoản.', 'info');
+        if (!document.getElementById('panelOrders').hidden) loadMyOrders();
+      });
+    } else {
+      area.innerHTML = `
+        <button type="button" id="custOpenAuthBtn" class="btn-primary !py-2 !px-4 text-xs">
+          <i data-lucide="user" class="h-3.5 w-3.5"></i> Đăng nhập / Đăng ký
+        </button>`;
+      document.getElementById('custOpenAuthBtn')?.addEventListener('click', () => openAuthModal('login'));
+    }
+    renderIcons();
+  }
+
+  /* ---------- Auth Modal ---------- */
+  const authModal = document.getElementById('authModal');
+  const formLogin = document.getElementById('formLogin');
+  const formRegister = document.getElementById('formRegister');
+  const tabLogin = document.getElementById('tabLogin');
+  const tabRegister = document.getElementById('tabRegister');
+  let pendingOrderAfterAuth = false;
+
+  function switchAuthTab(mode) {
+    const isLogin = mode === 'login';
+    formLogin.classList.toggle('hidden', !isLogin);
+    formRegister.classList.toggle('hidden', isLogin);
+    tabLogin.className = isLogin
+      ? 'rounded-xl py-2 text-xs font-bold transition-all bg-white text-deep shadow-sm cursor-pointer'
+      : 'rounded-xl py-2 text-xs font-semibold text-slate-600 transition-all hover:text-deep cursor-pointer';
+    tabRegister.className = !isLogin
+      ? 'rounded-xl py-2 text-xs font-bold transition-all bg-white text-deep shadow-sm cursor-pointer'
+      : 'rounded-xl py-2 text-xs font-semibold text-slate-600 transition-all hover:text-deep cursor-pointer';
+  }
+
+  function openAuthModal(mode = 'login') {
+    switchAuthTab(mode);
+    document.getElementById('loginErrorMsg').classList.add('hidden');
+    document.getElementById('regErrorMsg').classList.add('hidden');
+    authModal.showModal();
+  }
+
+  tabLogin.addEventListener('click', () => switchAuthTab('login'));
+  tabRegister.addEventListener('click', () => switchAuthTab('register'));
+  document.getElementById('authCloseBtn').addEventListener('click', () => {
+    pendingOrderAfterAuth = false;
+    authModal.close();
+  });
+
+  formLogin.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('loginErrorMsg');
+    errEl.classList.add('hidden');
+    const username = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value.trim();
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.message || 'Tài khoản hoặc mật khẩu không chính xác!');
+
+      const token = data.token || data.access_token;
+      if (data.role === 'admin') {
+        saveSession({ code: data.staffProfile?.code || 'ADMIN', name: data.staffProfile?.name || 'Admin', role: 'admin', token });
+        window.location.href = 'admin.html';
+        return;
+      }
+      if (data.role === 'staff' || data.isStaff) {
+        saveSession({ code: data.staffProfile?.code || 'STAFF', name: data.staffProfile?.name || 'Nhân viên', role: 'staff', token });
+        window.location.href = 'staff.html';
+        return;
+      }
+
+      saveSession({
+        name: data.user?.full_name || data.user?.username || username,
+        email: data.user?.email || username,
+        role: 'customer',
+        userRole: 'Thành viên BlueIsland',
+        isStaff: false,
+        token
+      });
+      authModal.close();
+      formLogin.reset();
+      showToast('Đăng nhập thành công!', 'success');
+      if (pendingOrderAfterAuth) {
+        pendingOrderAfterAuth = false;
+        submitOrder();
+      } else {
+        loadMyOrders();
+      }
+    } catch (err) {
+      errEl.textContent = err.message === 'Failed to fetch' ? 'Không thể kết nối Backend.' : err.message;
+      errEl.classList.remove('hidden');
+    }
+  });
+
+  formRegister.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('regErrorMsg');
+    errEl.classList.add('hidden');
+    const full_name = document.getElementById('regName').value.trim();
+    const username = document.getElementById('regUsername').value.trim().toLowerCase();
+    const email = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPassword').value.trim();
+
+    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+      errEl.textContent = 'Tên đăng nhập dài 3–30 ký tự, viết liền không dấu (chữ, số, _, ., -).';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    if (/(NV\d{2,4}|ADMIN)/i.test(`${full_name} ${username} ${email}`.toUpperCase())) {
+      errEl.textContent = 'Không thể dùng mã nhân viên/admin để đăng ký tài khoản khách.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name, username, email: email || null, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.message || 'Không thể đăng ký tài khoản.');
+
+      saveSession({
+        name: data.user?.full_name || full_name,
+        email: data.user?.email || email,
+        role: 'customer',
+        userRole: 'Thành viên BlueIsland',
+        isStaff: false,
+        token: data.token || data.access_token
+      });
+      authModal.close();
+      formRegister.reset();
+      showToast(`Chào mừng ${full_name} đến với BlueIsland!`, 'success');
+      if (pendingOrderAfterAuth) {
+        pendingOrderAfterAuth = false;
+        submitOrder();
+      }
+    } catch (err) {
+      errEl.textContent = err.message === 'Failed to fetch' ? 'Không thể kết nối Backend.' : err.message;
+      errEl.classList.remove('hidden');
+    }
+  });
+
+  /* ---------- Tabs chuyển Đặt món / Đơn của tôi ---------- */
+  const custTabs = document.querySelectorAll('#custTabs [data-tab]');
+  function switchTab(tab) {
+    custTabs.forEach((b) => {
+      const active = b.dataset.tab === tab;
+      b.setAttribute('aria-selected', String(active));
+      b.className = active
+        ? 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer bg-[#142274] text-white'
+        : 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer text-deep hover:bg-white';
+    });
+    const panelOrder = document.getElementById('panelOrder');
+    const panelOrders = document.getElementById('panelOrders');
+    panelOrder.hidden = tab !== 'order';
+    panelOrder.classList.toggle('hidden', tab !== 'order');
+    panelOrders.hidden = tab !== 'orders';
+    panelOrders.classList.toggle('hidden', tab !== 'orders');
+    if (tab === 'orders') loadMyOrders();
+    renderIcons();
+  }
+  custTabs.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  /* ---------- Menu & Giỏ hàng ---------- */
+  let activeCat = 'all';
+  let searchQuery = '';
+  const cart = {
+    type: 'dine-in',
+    table: 'B01',
+    studentId: '',
+    payMethod: 'cash',
+    items: []
+  };
+
+  function initTableSelect() {
+    const sel = document.getElementById('tableSelect');
+    sel.innerHTML = Array.from({ length: 15 }, (_, i) => {
+      const code = `B${String(i + 1).padStart(2, '0')}`;
+      return `<option value="${code}">Bàn ${code}</option>`;
+    }).join('');
+    sel.addEventListener('change', (e) => {
+      cart.table = e.target.value;
+    });
+  }
+
+  function renderCategoryTabs() {
+    const el = document.getElementById('catTabs');
+    el.innerHTML = CATEGORIES.map(
+      (c) => `
+      <button type="button" role="tab" data-cat="${c.id}" aria-selected="${activeCat === c.id}"
+        class="menu-tab shrink-0 whitespace-nowrap text-xs !px-3.5 !py-1.5">
+        ${esc(c.label)}
+      </button>`
+    ).join('');
+    el.querySelectorAll('[data-cat]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeCat = b.dataset.cat;
+        renderCategoryTabs();
+        renderMenuGrid();
+      });
+    });
+  }
+
+  function renderMenuGrid() {
+    const grid = document.getElementById('menuGrid');
+    const emptyEl = document.getElementById('menuEmpty');
+    const rawList = MENU[activeCat] || MENU.all || [];
+    const q = stripVN(searchQuery.trim());
+    const filtered = q ? rawList.filter((m) => stripVN(m.name).includes(q) || stripVN(m.desc).includes(q)) : rawList;
+
+    emptyEl.classList.toggle('hidden', filtered.length > 0);
+    grid.innerHTML = filtered
+      .map(
+        (item, idx) => `
+      <article class="menu-card group cursor-pointer hover:border-ocean select-none" data-item-idx="${idx}">
+        <div class="menu-img aspect-[4/3]">
+          <img src="${esc(item.img || 'assets/images/logo.png')}" alt="${esc(item.name)}" loading="lazy" />
+          ${
+            item.tag
+              ? `<span class="menu-tag !text-[#E63946] !bg-white/95 border border-[#E63946]/20 shadow-sm">${esc(item.tag)}</span>`
+              : ''
+          }
+        </div>
+        <div class="flex flex-1 flex-col justify-between p-3.5">
+          <div>
+            <h3 class="font-sans text-sm font-bold text-[#142274] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
+            <p class="mt-1 font-sans text-xs text-slate-500 line-clamp-2">${esc(item.desc)}</p>
+          </div>
+          <div class="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-mist/60">
+            <span class="font-sans text-sm font-extrabold text-[#E63946] tabular-nums">${fmtPrice(item.price)}</span>
+            <span class="inline-flex h-8 items-center gap-1 rounded-full bg-shallow px-3 text-xs font-bold text-ocean group-hover:bg-ocean group-hover:text-white transition-colors">
+              <i data-lucide="plus" class="h-3.5 w-3.5"></i> Chọn món
+            </span>
+          </div>
+        </div>
+      </article>`
+      )
+      .join('');
+
+    grid.querySelectorAll('[data-item-idx]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const item = filtered[Number(card.dataset.itemIdx)];
+        if (item) openOptionModal(item);
+      });
+    });
+    renderIcons();
+  }
+
+  async function loadMenuFromApi() {
+    try {
+      const res = await fetch(`${API_BASE}/menu`);
+      if (!res.ok) return;
+      const list = await res.json();
+      if (!Array.isArray(list) || list.length === 0) return;
+      const grouped = { all: [] };
+      list.forEach((p) => {
+        const item = {
+          id: p.id,
+          name: p.name,
+          desc: p.description || '',
+          price: Number(p.price) || 0,
+          tag: p.tag || '',
+          img: p.image_url || 'assets/images/logo.png',
+          category: p.category_code || 'other'
+        };
+        if (!grouped[item.category]) grouped[item.category] = [];
+        grouped[item.category].push(item);
+        grouped.all.push(item);
+      });
+      Object.keys(MENU).forEach((k) => delete MENU[k]);
+      Object.assign(MENU, grouped);
+      renderMenuGrid();
+    } catch {
+      // fallback menu tĩnh
+    }
+  }
+
+  /* ---------- Modal Tuỳ chọn Món ---------- */
+  function openOptionModal(item) {
+    const modal = document.getElementById('optionModal');
+    const body = document.getElementById('optionModalBody');
+    let size = 'M';
+    let sugar = '100%';
+    let ice = '100%';
+    let qty = 1;
+    const selectedToppings = new Set();
+
+    const calcUnit = () => {
+      let p = item.price + (size === 'L' ? 5000 : 0);
+      TOPPINGS.forEach((t) => {
+        if (selectedToppings.has(t.id)) p += t.price;
+      });
+      return p;
+    };
+
+    const updatePrice = () => {
+      document.getElementById('optQtyText').textContent = String(qty);
+      document.getElementById('optSubmitPrice').textContent = fmtPrice(calcUnit() * qty);
+    };
+
+    body.innerHTML = `
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="optionTitle" class="text-lg font-extrabold text-deep">${esc(item.name)}</h3>
+          <p class="mt-0.5 text-xs text-slate-600">${esc(item.desc)}</p>
+        </div>
+        <button type="button" id="optCloseBtn" class="pos-icon-btn" aria-label="Đóng"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div>
+          <p class="pos-label">Kích cỡ (Size)</p>
+          <div class="grid grid-cols-2 gap-2" id="optSizeGroup">
+            <button type="button" data-size="M" class="rounded-xl border border-ocean bg-shallow/60 py-2 text-xs font-bold text-deep cursor-pointer">Size M (+0đ)</button>
+            <button type="button" data-size="L" class="rounded-xl border border-mist bg-foam py-2 text-xs font-semibold text-slate-600 cursor-pointer">Size L (+5.000đ)</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="pos-label">Mức đường</p>
+          <div class="grid grid-cols-4 gap-1.5" id="optSugarGroup">
+            ${['100%', '70%', '50%', '0%']
+              .map(
+                (s, i) => `<button type="button" data-sugar="${s}" class="rounded-xl border py-1.5 text-xs font-semibold cursor-pointer ${
+                  i === 0 ? 'border-ocean bg-shallow/60 font-bold text-deep' : 'border-mist bg-foam text-slate-600'
+                }">${s}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div>
+          <p class="pos-label">Mức đá</p>
+          <div class="grid grid-cols-4 gap-1.5" id="optIceGroup">
+            ${['100%', '70%', 'Ít đá', 'Nóng']
+              .map(
+                (ic, i) => `<button type="button" data-ice="${ic}" class="rounded-xl border py-1.5 text-xs font-semibold cursor-pointer ${
+                  i === 0 ? 'border-ocean bg-shallow/60 font-bold text-deep' : 'border-mist bg-foam text-slate-600'
+                }">${ic}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div>
+          <p class="pos-label">Topping thêm</p>
+          <div class="grid grid-cols-2 gap-2" id="optToppingGroup">
+            ${TOPPINGS.map(
+              (t) => `<button type="button" data-tp="${t.id}" class="flex items-center justify-between rounded-xl border border-mist bg-foam px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <span>${esc(t.name)}</span>
+                <span class="font-bold text-ocean tabular-nums">+${fmtPrice(t.price)}</span>
+              </button>`
+            ).join('')}
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between border-t border-mist pt-3">
+          <div class="flex items-center gap-2">
+            <button type="button" id="optQtyMinus" class="pos-icon-btn" aria-label="Giảm"><i data-lucide="minus" class="h-4 w-4"></i></button>
+            <span id="optQtyText" class="w-6 text-center font-extrabold text-deep tabular-nums">1</span>
+            <button type="button" id="optQtyPlus" class="pos-icon-btn" aria-label="Tăng"><i data-lucide="plus" class="h-4 w-4"></i></button>
+          </div>
+          <button type="button" id="optConfirmBtn" class="btn-primary px-5">
+            Thêm vào giỏ · <span id="optSubmitPrice" class="tabular-nums">${fmtPrice(item.price)}</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    const bindGroup = (groupId, attr, onSelect) => {
+      const grp = document.getElementById(groupId);
+      grp.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          grp.querySelectorAll('button').forEach((b) => {
+            b.className = 'rounded-xl border border-mist bg-foam py-1.5 text-xs font-semibold text-slate-600 cursor-pointer';
+          });
+          btn.className = 'rounded-xl border border-ocean bg-shallow/60 py-1.5 text-xs font-bold text-deep cursor-pointer';
+          onSelect(btn.dataset[attr]);
+          updatePrice();
+        });
+      });
+    };
+
+    bindGroup('optSizeGroup', 'size', (v) => (size = v));
+    bindGroup('optSugarGroup', 'sugar', (v) => (sugar = v));
+    bindGroup('optIceGroup', 'ice', (v) => (ice = v));
+
+    document.querySelectorAll('#optToppingGroup [data-tp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.tp;
+        if (selectedToppings.has(id)) {
+          selectedToppings.delete(id);
+          btn.classList.remove('border-ocean', 'bg-shallow/60');
+        } else {
+          selectedToppings.add(id);
+          btn.classList.add('border-ocean', 'bg-shallow/60');
+        }
+        updatePrice();
+      });
+    });
+
+    document.getElementById('optQtyMinus').addEventListener('click', () => {
+      if (qty > 1) {
+        qty--;
+        updatePrice();
+      }
+    });
+    document.getElementById('optQtyPlus').addEventListener('click', () => {
+      qty++;
+      updatePrice();
+    });
+    document.getElementById('optCloseBtn').addEventListener('click', () => modal.close());
+
+    document.getElementById('optConfirmBtn').addEventListener('click', () => {
+      const toppings = TOPPINGS.filter((t) => selectedToppings.has(t.id));
+      const newItem = {
+        id: item.id,
+        product_id: Number(item.id) || null,
+        name: item.name,
+        unitPrice: calcUnit(),
+        qty,
+        size,
+        sugar,
+        ice,
+        toppings
+      };
+      const keyOf = (it) => `${it.name}|${it.size}|${it.sugar}|${it.ice}|${it.toppings.map((t) => t.id).join(',')}`;
+      const existing = cart.items.find((it) => keyOf(it) === keyOf(newItem));
+      if (existing) existing.qty += newItem.qty;
+      else cart.items.push(newItem);
+      renderCart();
+      modal.close();
+      showToast(`Đã thêm ${qty}x ${item.name}`, 'success');
+    });
+
+    modal.showModal();
+    renderIcons();
+  }
+
+  /* ---------- Giỏ hàng & Đặt món ---------- */
+  function calcTotals() {
+    const subtotal = cart.items.reduce((s, it) => s + it.unitPrice * it.qty, 0);
+    const count = cart.items.reduce((s, it) => s + it.qty, 0);
+    const hasStu = cart.studentId.trim().length >= 3;
+    const discount = hasStu ? Math.round(subtotal * 0.1) : 0;
+    return { subtotal, discount, total: subtotal - discount, count };
+  }
+
+  function renderCart() {
+    const itemsEl = document.getElementById('cartItems');
+    const totalsEl = document.getElementById('cartTotals');
+    const submitBtn = document.getElementById('submitOrder');
+    const clearBtn = document.getElementById('clearCartBtn');
+    const { subtotal, discount, total, count } = calcTotals();
+
+    document.getElementById('mobileCartCount').textContent = `${count} món`;
+    document.getElementById('mobileCartTotal').textContent = fmtPrice(total);
+
+    if (cart.items.length === 0) {
+      itemsEl.innerHTML = `<p class="rounded-xl border border-dashed border-mist bg-foam p-4 text-center text-xs text-slate-500">Chưa có món nào trong giỏ. Hãy chọn đồ uống bên cạnh nhé!</p>`;
+    } else {
+      itemsEl.innerHTML = cart.items
+        .map(
+          (it, idx) => `
+        <div class="rounded-xl border border-mist bg-foam p-2.5 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <span class="font-bold text-deep">${esc(it.name)} (Size ${it.size})</span>
+            <span class="font-extrabold text-deep tabular-nums">${fmtPrice(it.unitPrice * it.qty)}</span>
+          </div>
+          <p class="mt-0.5 text-[11px] text-slate-600">Đường ${it.sugar} · Đá ${it.ice}${it.toppings.length ? ' · ' + it.toppings.map((t) => t.name).join(', ') : ''}</p>
+          <div class="mt-2 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-cart-dec="${idx}" class="h-6 w-6 rounded-lg border border-mist bg-white font-bold cursor-pointer">-</button>
+              <span class="w-5 text-center font-bold tabular-nums">${it.qty}</span>
+              <button type="button" data-cart-inc="${idx}" class="h-6 w-6 rounded-lg border border-mist bg-white font-bold cursor-pointer">+</button>
+            </div>
+            <button type="button" data-cart-del="${idx}" class="text-red-500 hover:underline font-semibold cursor-pointer">Xoá</button>
+          </div>
+        </div>`
+        )
+        .join('');
+
+      itemsEl.querySelectorAll('[data-cart-dec]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const idx = Number(b.dataset.cartDec);
+          if (cart.items[idx].qty > 1) cart.items[idx].qty--;
+          else cart.items.splice(idx, 1);
+          renderCart();
+        })
+      );
+      itemsEl.querySelectorAll('[data-cart-inc]').forEach((b) =>
+        b.addEventListener('click', () => {
+          cart.items[Number(b.dataset.cartInc)].qty++;
+          renderCart();
+        })
+      );
+      itemsEl.querySelectorAll('[data-cart-del]').forEach((b) =>
+        b.addEventListener('click', () => {
+          cart.items.splice(Number(b.dataset.cartDel), 1);
+          renderCart();
+        })
+      );
+    }
+
+    totalsEl.innerHTML = `
+      <div class="flex justify-between text-slate-600"><dt>Tạm tính (${count} món)</dt><dd class="font-semibold tabular-nums">${fmtPrice(subtotal)}</dd></div>
+      ${discount > 0 ? `<div class="flex justify-between text-emerald-700"><dt>Ưu đãi SV (10%)</dt><dd class="font-semibold tabular-nums">-${fmtPrice(discount)}</dd></div>` : ''}
+      <div class="flex justify-between border-t border-mist pt-2 text-base font-extrabold text-deep"><dt>Tổng thanh toán</dt><dd class="text-[#E63946] tabular-nums">${fmtPrice(total)}</dd></div>
+    `;
+
+    submitBtn.disabled = cart.items.length === 0;
+    clearBtn.disabled = cart.items.length === 0;
+  }
+
+  async function submitOrder() {
+    if (cart.items.length === 0) return;
+    const sess = getSession();
+    if (!sess || !sess.token) {
+      pendingOrderAfterAuth = true;
+      showToast('Vui lòng đăng nhập hoặc đăng ký tài khoản để gửi đơn!', 'info');
+      openAuthModal('login');
+      return;
+    }
+
+    const { discount, total } = calcTotals();
+    const payload = {
+      order_type: cart.type,
+      table_code: cart.type === 'dine-in' ? cart.table : null,
+      customer_name: sess.name || 'Khách hàng',
+      student_id: cart.studentId.trim() || null,
+      payment_method: cart.payMethod,
+      cash_received: total,
+      discount,
+      items: cart.items.map((it) => {
+        const opts = [];
+        if (it.size === 'L') opts.push({ name: 'Size L', price: 5000 });
+        if (it.sugar) opts.push({ name: `Đường ${it.sugar}`, price: 0 });
+        if (it.ice) opts.push({ name: `Đá ${it.ice}`, price: 0 });
+        (it.toppings || []).forEach((tp) => opts.push({ name: `Topping: ${tp.name}`, price: tp.price }));
+        const matched = (MENU.all || []).find((m) => m.name === it.name && Number.isInteger(Number(m.id)));
+        return {
+          product_id: Number(it.product_id) || Number(it.id) || (matched ? Number(matched.id) : 0),
+          quantity: Number(it.qty) || 1,
+          options: opts
+        };
+      })
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sess.token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join('; ') : data.detail;
+        throw new Error(msg || 'Không thể gửi đơn hàng.');
+      }
+
+      cart.items = [];
+      renderCart();
+      setMobileCartOpen(false);
+      showToast(`Đặt món thành công! Mã đơn: ${data.order_code}`, 'success');
+      switchTab('orders');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  /* ---------- Đơn của tôi ---------- */
+  function statusBadge(st) {
+    const map = {
+      waiting: { label: 'Chờ pha chế', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+      preparing: { label: 'Đang pha chế', cls: 'bg-sky-50 text-ocean border-sky-200' },
+      ready: { label: 'Sẵn sàng nhận', cls: 'bg-indigo-50 text-[#142274] border-indigo-200' },
+      completed: { label: 'Hoàn tất', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      cancelled: { label: 'Đã huỷ', cls: 'bg-red-50 text-red-700 border-red-200' }
+    };
+    const info = map[st] || { label: st, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+    return `<span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${info.cls}">${esc(info.label)}</span>`;
+  }
+
+  async function loadMyOrders() {
+    const body = document.getElementById('myOrdersBody');
+    const badge = document.getElementById('myOrdersBadge');
+    const sess = getSession();
+    if (!sess || !sess.token) {
+      badge.hidden = true;
+      body.innerHTML = `
+        <div class="rounded-2xl border border-dashed border-mist bg-white p-10 text-center">
+          <p class="font-bold text-deep">Bạn chưa đăng nhập</p>
+          <p class="mt-1 text-sm text-slate-600">Đăng nhập hoặc đăng ký tài khoản để xem lịch sử và trạng thái đơn hàng của bạn.</p>
+          <button type="button" id="ordersLoginBtn" class="btn-primary mt-4">Đăng nhập ngay</button>
+        </div>`;
+      document.getElementById('ordersLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
+      return;
+    }
+
+    body.innerHTML = `<div class="rounded-2xl border border-mist bg-white p-8 text-center text-sm text-slate-500">Đang tải đơn hàng của bạn...</div>`;
+    try {
+      const res = await fetch(`${API_BASE}/customer/orders`, {
+        headers: { Authorization: `Bearer ${sess.token}` }
+      });
+      if (!res.ok) throw new Error('Không tải được danh sách đơn.');
+      const list = await res.json();
+      const activeCount = list.filter((o) => ['waiting', 'preparing', 'ready'].includes(o.status)).length;
+      badge.textContent = String(activeCount);
+      badge.hidden = activeCount === 0;
+
+      if (list.length === 0) {
+        body.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-mist bg-white p-10 text-center">
+            <p class="font-bold text-deep">Bạn chưa có đơn hàng nào</p>
+            <p class="mt-1 text-sm text-slate-600">Hãy chọn món yêu thích ở tab Đặt món nhé!</p>
+          </div>`;
+        return;
+      }
+
+      const totalSpent = list
+        .filter((o) => o.status !== 'cancelled')
+        .reduce((s, o) => s + (Number(o.total) || 0), 0);
+
+      body.innerHTML = `
+        <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="rounded-2xl border border-mist bg-white p-4 shadow-sea">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Tổng số đơn đã đặt</p>
+            <p class="mt-1 text-xl font-extrabold text-deep tabular-nums">${list.length}</p>
+          </div>
+          <div class="rounded-2xl border border-mist bg-white p-4 shadow-sea">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Đơn đang xử lý</p>
+            <p class="mt-1 text-xl font-extrabold text-ocean tabular-nums">${activeCount}</p>
+          </div>
+          <div class="rounded-2xl border border-mist bg-white p-4 shadow-sea">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Tổng chi tiêu</p>
+            <p class="mt-1 text-xl font-extrabold text-[#E63946] tabular-nums">${fmtPrice(totalSpent)}</p>
+          </div>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-mist bg-white shadow-sea">
+          <div class="overflow-x-auto">
+            <table class="pos-table">
+              <caption class="sr-only">Danh sách đơn hàng của bạn</caption>
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Thời gian</th>
+                  <th>Hình thức / Bàn</th>
+                  <th>Chi tiết món</th>
+                  <th>Thanh toán</th>
+                  <th class="text-right">Tổng tiền</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list
+                  .map((o) => {
+                    const itemsText = (o.items || [])
+                      .map((it) => {
+                        const opts = Array.isArray(it.options)
+                          ? it.options.map((x) => x.name).filter(Boolean).join(', ')
+                          : '';
+                        return `<div class="leading-snug"><span class="font-semibold text-deep">${it.quantity}x ${esc(it.name)}</span>${
+                          opts ? `<span class="text-[11px] text-slate-500"> (${esc(opts)})</span>` : ''
+                        }</div>`;
+                      })
+                      .join('');
+                    const payHtml =
+                      o.payment_method === 'transfer'
+                        ? `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>`
+                        : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>Tiền mặt</span>`;
+                    return `
+                      <tr class="!cursor-default">
+                        <td class="whitespace-nowrap font-mono text-xs font-extrabold text-deep">${esc(o.order_code)}</td>
+                        <td class="whitespace-nowrap text-xs text-slate-600 tabular-nums">${new Date(o.created_at).toLocaleString('vi-VN')}</td>
+                        <td class="whitespace-nowrap text-xs font-bold text-deep">${o.order_type === 'dine-in' ? `Tại quán · Bàn ${esc(o.table_code || '')}` : 'Mang đi'}</td>
+                        <td class="min-w-[220px] space-y-1 text-xs">${itemsText}</td>
+                        <td class="whitespace-nowrap">${payHtml}</td>
+                        <td class="whitespace-nowrap text-right font-extrabold text-[#E63946] tabular-nums">${fmtPrice(o.total)}</td>
+                        <td class="whitespace-nowrap">${statusBadge(o.status)}</td>
+                      </tr>`;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      renderIcons();
+    } catch (err) {
+      body.innerHTML = `<div class="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">${esc(err.message)}</div>`;
+    }
+  }
+
+  /* ---------- Events & Mobile Cart ---------- */
+  document.getElementById('menuSearch').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    renderMenuGrid();
+  });
+
+  document.querySelectorAll('#serviceTypeSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      cart.type = btn.dataset.type;
+      document.querySelectorAll('#serviceTypeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      document.getElementById('tableSelectWrap').hidden = cart.type !== 'dine-in';
+    });
+  });
+
+  document.querySelectorAll('#payMethodSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      cart.payMethod = btn.dataset.pay;
+      document.querySelectorAll('#payMethodSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      document.getElementById('transferHint').classList.toggle('hidden', cart.payMethod !== 'transfer');
+    });
+  });
+
+  document.getElementById('studentId').addEventListener('input', (e) => {
+    cart.studentId = e.target.value;
+    renderCart();
+  });
+
+  document.getElementById('submitOrder').addEventListener('click', submitOrder);
+  document.getElementById('clearCartBtn').addEventListener('click', () => {
+    cart.items = [];
+    renderCart();
+  });
+  document.getElementById('refreshMyOrders').addEventListener('click', loadMyOrders);
+
+  const cartPanel = document.getElementById('cartPanel');
+  const cartOverlay = document.getElementById('cartOverlay');
+  const cartBar = document.getElementById('cartBar');
+  function setMobileCartOpen(open) {
+    cartPanel.classList.toggle('is-open', open);
+    cartOverlay.classList.toggle('is-open', open);
+    cartBar.setAttribute('aria-expanded', String(open));
+  }
+  cartBar.addEventListener('click', () => setMobileCartOpen(true));
+  document.getElementById('cartClose').addEventListener('click', () => setMobileCartOpen(false));
+  cartOverlay.addEventListener('click', () => setMobileCartOpen(false));
+
+  /* ---------- Init ---------- */
+  renderAuthHeader();
+  initTableSelect();
+  renderCategoryTabs();
+  renderMenuGrid();
+  renderCart();
+  loadMenuFromApi();
+  if (getSession()?.token) loadMyOrders();
+  renderIcons();
+})();
