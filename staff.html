@@ -47,7 +47,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261130b" />
 </head>
 
 <body class="bg-foam font-sans text-ink antialiased">
@@ -292,13 +292,29 @@
   <div id="toastRegion" class="pos-toast-region" aria-live="polite" aria-atomic="false"></div>
   <p id="srLive" class="sr-only" aria-live="polite"></p>
 
+  <!-- Modal VietQR cho đơn chuyển khoản tại quầy -->
+  <dialog id="staffQrModal" class="pos-modal w-full max-w-sm rounded-3xl border border-mist bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50">
+    <div class="p-6">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display text-lg font-extrabold text-deep">Mã VietQR thanh toán</h2>
+          <p id="staffQrOrderCode" class="text-xs font-mono font-bold text-ocean"></p>
+        </div>
+        <button type="button" id="closeStaffQrBtn" class="rounded-full p-1.5 text-slate-400 hover:bg-foam hover:text-deep cursor-pointer" aria-label="Đóng">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div id="staffQrBody" class="mt-4"></div>
+    </div>
+  </dialog>
+
   <!-- Vùng in hoá đơn 80mm (chỉ hiện khi in) -->
   <div id="printArea" class="pos-print-area" aria-hidden="true"></div>
 
   <!-- Icons -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/js/menu-data.js?v=20261123j"></script>
-  <script src="assets/js/staff.js?v=20261124a"></script>
+  <script src="assets/js/menu-data.js?v=20261201a"></script>
+  <script src="assets/js/staff.js?v=20261201a"></script>
 </body>
 
 </html>

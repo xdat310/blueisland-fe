@@ -7,7 +7,7 @@
   const U = (id, w = 700) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
 
   /* ---------- Menu data: tải từ Backend API (fallback sang menu-data.js) ---------- */
-  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const API_BASE = window.BI_API_BASE || (window.location.port === '8000' ? '/api' : 'http://127.0.0.1:8000/api');
   const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
 
   const fmtPrice = (n) => n.toLocaleString('vi-VN') + 'đ';
@@ -223,6 +223,58 @@
   updateStatus();
   setInterval(updateStatus, 60 * 1000);
 
+  /* ---------- Đồng bộ thông tin quán từ Admin Settings (/api/settings) ---------- */
+  function parseHourRange(str) {
+    const m = String(str || '').match(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/);
+    return m ? [m[1].padStart(5, '0'), m[2].padStart(5, '0')] : null;
+  }
+
+  async function loadStoreSettings() {
+    try {
+      const res = await fetch(`${API_BASE}/settings`);
+      if (!res.ok) return;
+      const s = await res.json();
+
+      const brandEl = document.getElementById('storeBrandName');
+      const addrEl = document.getElementById('storeAddressText');
+      const phoneEl = document.getElementById('storePhoneLink');
+      const emailEl = document.getElementById('storeEmailLink');
+      const wkEl = document.getElementById('storeWeekdayHours');
+      const sunEl = document.getElementById('storeSundayHours');
+      const mapEl = document.getElementById('storeMapIframe');
+      const dirEl = document.getElementById('storeDirectionLink');
+
+      if (brandEl && s.storeName) brandEl.textContent = s.storeName;
+      if (addrEl && s.address) addrEl.textContent = s.address;
+      if (phoneEl && s.phone) {
+        phoneEl.textContent = s.phone;
+        phoneEl.href = `tel:${s.phone.replace(/\s+/g, '')}`;
+      }
+      if (emailEl && s.email) {
+        emailEl.textContent = s.email;
+        emailEl.href = `mailto:${s.email}`;
+      }
+      if (wkEl && s.openHours) wkEl.textContent = s.openHours.replace(/\s*-\s*/, ' – ');
+      if (sunEl && s.sundayHours) sunEl.textContent = s.sundayHours.replace(/\s*-\s*/, ' – ');
+      if (s.address) {
+        const q = encodeURIComponent(s.address);
+        if (mapEl) mapEl.src = `https://www.google.com/maps?q=${q}&output=embed`;
+        if (dirEl) dirEl.href = `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+      }
+
+      const wkRange = parseHourRange(s.openHours);
+      if (wkRange) {
+        for (let d = 1; d <= 6; d++) HOURS[d] = wkRange;
+      }
+      const sunRange = parseHourRange(s.sundayHours);
+      if (sunRange) HOURS[0] = sunRange;
+      updateStatus();
+    } catch {
+      /* giữ thông tin mặc định trên HTML nếu không kết nối được API */
+    }
+  }
+  loadStoreSettings();
+
   /* ---------- Scroll reveal ---------- */
   const reveal = new IntersectionObserver((entries, obs) => {
     entries.forEach((en) => {
@@ -390,7 +442,7 @@
         window.location.href = 'customer.html';
       } catch (err) {
         const msg = err.message === 'Failed to fetch'
-          ? 'Không thể kết nối tới Backend (http://127.0.0.1:5500). Vui lòng kiểm tra server đã chạy chưa.'
+          ? 'Không thể kết nối tới Backend (http://127.0.0.1:8000). Vui lòng kiểm tra server đã chạy chưa.'
           : err.message;
         if (loginErrorMsg) {
           loginErrorMsg.textContent = msg;
@@ -452,7 +504,7 @@
         window.location.href = 'customer.html';
       } catch (err) {
         const msg = err.message === 'Failed to fetch'
-          ? 'Không thể kết nối tới Backend (http://127.0.0.1:5500). Vui lòng kiểm tra server đã chạy chưa.'
+          ? 'Không thể kết nối tới Backend (http://127.0.0.1:8000). Vui lòng kiểm tra server đã chạy chưa.'
           : err.message;
         alert(msg);
       }

@@ -47,7 +47,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261130b" />
 </head>
 
 <body class="bg-white font-sans text-ink antialiased">
@@ -406,7 +406,7 @@
 
         <div class="mt-12 grid gap-6 lg:grid-cols-5 reveal">
           <div class="overflow-hidden rounded-3xl border border-mist bg-shallow shadow-sea lg:col-span-3">
-            <iframe title="Bản đồ đến quán BlueIsland Coffee tại ĐH Thăng Long"
+            <iframe id="storeMapIframe" title="Bản đồ đến quán BlueIsland Coffee"
               src="https://www.google.com/maps?q=Tr%C6%B0%E1%BB%9Dng+%C4%90%E1%BA%A1i+h%E1%BB%8Dc+Th%C4%83ng+Long+Nghi%C3%AAm+Xu%C3%A2n+Y%C3%AAm+H%C3%A0+N%E1%BB%99i&output=embed"
               class="h-80 w-full lg:h-full lg:min-h-[460px]" style="border:0" loading="lazy"
               referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
@@ -414,20 +414,20 @@
 
           <div class="flex flex-col gap-6 rounded-3xl border border-mist bg-white p-6 shadow-sea sm:p-8 lg:col-span-2">
             <div class="flex items-center justify-between gap-3">
-              <h3 class="text-xl font-bold text-deep">BlueIsland Coffee</h3>
+              <h3 id="storeBrandName" class="text-xl font-bold text-deep">BlueIsland Coffee</h3>
               <span id="openStatus" class="status-pill">
                 <span class="status-dot"></span><span id="openStatusText">Đang kiểm tra…</span>
               </span>
             </div>
 
             <ul class="space-y-4 text-slate-600">
-              <li class="flex gap-3"><i data-lucide="map-pin" class="mt-0.5 h-5 w-5 shrink-0 text-ocean"></i><span>Khuôn
+              <li class="flex gap-3"><i data-lucide="map-pin" class="mt-0.5 h-5 w-5 shrink-0 text-ocean"></i><span id="storeAddressText">Khuôn
                   viên Trường ĐH Thăng Long, Đường Nghiêm Xuân Yêm, Đại Kim, Hoàng Mai, Hà Nội</span></li>
               <li class="flex gap-3"><i data-lucide="phone" class="mt-0.5 h-5 w-5 shrink-0 text-ocean"></i><a
-                  href="tel:0901234567" class="cursor-pointer transition-colors duration-200 hover:text-ocean">0901 234
+                  id="storePhoneLink" href="tel:0901234567" class="cursor-pointer transition-colors duration-200 hover:text-ocean">0901 234
                   567</a></li>
               <li class="flex gap-3"><i data-lucide="mail" class="mt-0.5 h-5 w-5 shrink-0 text-ocean"></i><a
-                  href="mailto:hello@blueisland.vn"
+                  id="storeEmailLink" href="mailto:tlu@blueisland.vn"
                   class="cursor-pointer transition-colors duration-200 hover:text-ocean">tlu@blueisland.vn</a></li>
             </ul>
 
@@ -439,19 +439,19 @@
                 <tbody>
                   <tr data-days="1,2,3,4,5,6">
                     <th scope="row" class="hours-day">Thứ 2 – Thứ 7</th>
-                    <td class="hours-time">07:00 – 21:30</td>
+                    <td id="storeWeekdayHours" class="hours-time">07:00 – 21:30</td>
                   </tr>
                   <tr data-days="0">
                     <th scope="row" class="hours-day">Chủ nhật</th>
-                    <td class="hours-time">08:00 – 21:00</td>
+                    <td id="storeSundayHours" class="hours-time">08:00 – 21:00</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            <a href="https://www.google.com/maps/dir/?api=1&destination=Tr%C6%B0%E1%BB%9Dng+%C4%90%E1%BA%A1i+h%E1%BB%8Dc+Th%C4%83ng+Long+Nghi%C3%AAm+Xu%C3%A2n+Y%C3%AAm+H%C3%A0+N%E1%BB%99i"
+            <a id="storeDirectionLink" href="https://www.google.com/maps/dir/?api=1&destination=Tr%C6%B0%E1%BB%9Dng+%C4%90%E1%BA%A1i+h%E1%BB%8Dc+Th%C4%83ng+Long+Nghi%C3%AAm+Xu%C3%A2n+Y%C3%AAm+H%C3%A0+N%E1%BB%99i"
               target="_blank" rel="noopener" class="btn-primary mt-auto w-full justify-center">
-              <i data-lucide="navigation" class="h-4 w-4"></i> Chỉ đường đến trường
+              <i data-lucide="navigation" class="h-4 w-4"></i> Chỉ đường đến quán
             </a>
           </div>
         </div>
@@ -612,8 +612,8 @@
 
   <!-- Icons -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/js/menu-data.js?v=20261123j"></script>
-  <script src="assets/js/main.js?v=20261123j"></script>
+  <script src="assets/js/menu-data.js?v=20261130b"></script>
+  <script src="assets/js/main.js?v=20261130b"></script>
 </body>
 
 </html>

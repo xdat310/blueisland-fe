@@ -9,7 +9,7 @@
 
   const USE_MOCK = false;
   const SESSION_KEY = 'bi_pos_session';
-  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const API_BASE = window.BI_API_BASE || (window.location.port === '8000' ? '/api' : 'http://127.0.0.1:8000/api');
 
   // Dọn sạch dữ liệu giả cũ nếu từng lưu trong localStorage
   try {
@@ -238,33 +238,28 @@
 
   const toppingsApi = {
     async list() {
-      return loadLocal(LOCAL_KEYS.TOPPINGS, [
-        { id: 'tp-tran-chau', name: 'Trân châu trắng', price: 5000, available: true },
-        { id: 'tp-thach-dua', name: 'Thạch dừa', price: 5000, available: true },
-        { id: 'tp-kem-cheese', name: 'Kem cheese', price: 8000, available: true },
-        { id: 'tp-dao-mieng', name: 'Đào miếng', price: 10000, available: true }
-      ]);
+      return apiFetch('/toppings?available=false');
     },
     async create(tp) {
-      const list = await this.list();
-      const created = { id: `tp-${Date.now()}`, name: tp.name, price: Number(tp.price) || 0, available: true };
-      list.push(created);
-      saveLocal(LOCAL_KEYS.TOPPINGS, list);
-      return created;
+      return apiFetch('/admin/toppings', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: tp.name,
+          price: Math.max(0, Math.round(Number(tp.price) || 0)),
+          available: tp.available !== false
+        })
+      });
     },
     async update(id, patch) {
-      const list = await this.list();
-      const idx = list.findIndex((t) => t.id === id);
-      if (idx !== -1) {
-        list[idx] = { ...list[idx], ...patch };
-        saveLocal(LOCAL_KEYS.TOPPINGS, list);
-      }
-      return list[idx];
+      return apiFetch(`/admin/toppings/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(patch)
+      });
     },
     async remove(id) {
-      const list = (await this.list()).filter((t) => t.id !== id);
-      saveLocal(LOCAL_KEYS.TOPPINGS, list);
-      return { ok: true };
+      return apiFetch(`/admin/toppings/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
     }
   };
 
@@ -278,9 +273,11 @@
           dbId: u.id,
           code: u.employee_code || String(u.username || '').toUpperCase(),
           username: u.username,
+          role: u.role,
           name: u.full_name,
           phone: u.email || '—',
           defaultShift: u.role === 'admin' ? 'Quản trị viên' : 'Nhân viên POS',
+          salary: Number(u.salary) || 0,
           active: Boolean(u.is_active),
           lastLogin: null
         }));
@@ -296,6 +293,7 @@
           password: data.password,
           email: data.phone || null,
           employee_code: data.code,
+          salary: Math.max(0, Math.round(Number(data.salary) || 0)),
           role: 'staff'
         })
       });
@@ -303,16 +301,17 @@
         staff: {
           id: String(created.id),
           code: created.employee_code || created.username.toUpperCase(),
-          name: created.full_name
+          name: created.full_name,
+          salary: Number(created.salary) || 0
         }
       };
     },
 
     async update(id, patch) {
-      const body = {
-        full_name: patch.name,
-        email: patch.phone
-      };
+      const body = {};
+      if (patch.name !== undefined) body.full_name = patch.name;
+      if (patch.phone !== undefined) body.email = patch.phone;
+      if (patch.salary !== undefined) body.salary = Math.max(0, Math.round(Number(patch.salary) || 0));
       if (patch.password) body.password = patch.password;
       return apiFetch(`/admin/staff/${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -331,14 +330,26 @@
       return apiFetch(`/admin/staff/${encodeURIComponent(id)}/active?active=${Boolean(bool)}`, {
         method: 'PATCH'
       });
+    },
+
+    async remove(id) {
+      return apiFetch(`/admin/staff/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
     }
   };
 
   const shiftsApi = {
-    async list() {
-      const raw = await apiFetch('/admin/shifts');
+    async list({ from = '', to = '', staffId = '' } = {}) {
+      const params = new URLSearchParams();
+      if (from) params.set('from_date', from);
+      if (to) params.set('to_date', to);
+      if (staffId) params.set('staff_id', staffId);
+      const q = params.toString() ? `?${params.toString()}` : '';
+      const raw = await apiFetch(`/admin/shifts${q}`);
       return (Array.isArray(raw) ? raw : []).map((sh) => ({
         id: String(sh.id),
+        staffId: sh.staff_id ? String(sh.staff_id) : '',
         staffCode: sh.staff_code || '',
         staffName: sh.staff_name || '',
         startTime: sh.started_at ? new Date(sh.started_at).getTime() : Date.now(),
@@ -367,24 +378,13 @@
 
   const settingsApi = {
     async get() {
-      return loadLocal(LOCAL_KEYS.SETTINGS, {
-        storeName: 'BlueIsland Coffee',
-        address: 'Ngõ 175 Tây Sơn, Đống Đa, Hà Nội',
-        phone: '0901 234 567',
-        openHours: '07:00 - 23:00 (Thứ 2 - Chủ Nhật)',
-        tableCount: 15,
-        sizeLSurcharge: 5000,
-        studentDiscountEnabled: true,
-        studentDiscountPercent: 10,
-        bankName: 'MB Bank (Quân Đội)',
-        bankAccount: '999988886666',
-        bankOwner: 'BLUEISLAND COFFEE'
-      });
+      return apiFetch('/settings');
     },
     async update(patch) {
-      const updated = { ...(await this.get()), ...patch };
-      saveLocal(LOCAL_KEYS.SETTINGS, updated);
-      return updated;
+      return apiFetch('/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(patch)
+      });
     }
   };
 

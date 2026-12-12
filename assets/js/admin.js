@@ -1279,6 +1279,7 @@
      VIEW 4: NHÂN VIÊN & LỊCH SỬ CA (STAFF)
      ========================================================= */
   let editingStaffId = null;
+  let shiftFilter = { from: '', to: '', month: '', staffId: '' };
 
   async function loadStaff() {
     const body = document.getElementById('staffBody');
@@ -1286,7 +1287,10 @@
     body.innerHTML = renderSkeleton(4);
 
     try {
-      const [staff, shifts] = await Promise.all([API.staff.list(), API.shifts.list()]);
+      const [staff, shifts] = await Promise.all([
+        API.staff.list(),
+        API.shifts.list({ from: shiftFilter.from, to: shiftFilter.to, staffId: shiftFilter.staffId })
+      ]);
       body.innerHTML = `
         <div class="overflow-hidden rounded-2xl border border-mist bg-white shadow-sea">
           <div class="overflow-x-auto">
@@ -1298,6 +1302,7 @@
                   <th>Họ tên</th>
                   <th>SĐT</th>
                   <th>Ca mặc định</th>
+                  <th>Lương / giờ</th>
                   <th>Trạng thái</th>
                   <th>Đăng nhập cuối</th>
                   <th class="text-right">Thao tác</th>
@@ -1312,6 +1317,13 @@
                     <td class="font-bold text-deep">${esc(s.name)}</td>
                     <td class="text-xs font-semibold text-slate-600 tabular-nums">${esc(s.phone)}</td>
                     <td class="text-xs text-slate-600">${esc(s.defaultShift)}</td>
+                    <td class="whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button type="button" data-sal-step="-5000" data-sal-id="${esc(s.id)}" class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-mist bg-foam text-xs font-extrabold text-deep hover:border-ocean hover:text-ocean cursor-pointer" title="Giảm 5.000đ/giờ" aria-label="Giảm lương ${esc(s.name)}">−</button>
+                        <span class="min-w-[88px] text-right text-xs font-extrabold text-[#142274] tabular-nums">${s.salary > 0 ? `${fmtPrice(s.salary)}/giờ` : 'Chưa đặt'}</span>
+                        <button type="button" data-sal-step="5000" data-sal-id="${esc(s.id)}" class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-mist bg-foam text-xs font-extrabold text-deep hover:border-ocean hover:text-ocean cursor-pointer" title="Tăng 5.000đ/giờ" aria-label="Tăng lương ${esc(s.name)}">+</button>
+                      </div>
+                    </td>
                     <td>
                       <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                         s.active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'
@@ -1334,6 +1346,22 @@
             </table>
           </div>
         </div>`;
+
+      body.querySelectorAll('[data-sal-id]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const found = staff.find((x) => x.id === b.dataset.salId);
+          if (!found) return;
+          const delta = Number(b.dataset.salStep) || 0;
+          const nextSalary = Math.max(0, (Number(found.salary) || 0) + delta);
+          try {
+            await API.staff.update(found.id, { salary: nextSalary });
+            showToast(`Đã cập nhật lương ${found.name}: ${fmtPrice(nextSalary)}/giờ`, 'success');
+            loadStaff();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
 
       body.querySelectorAll('[data-edit-st]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1367,11 +1395,55 @@
         });
       });
 
-      // Bảng lịch sử ca
+      const fmtShiftMins = (totalMins) => {
+        const mAll = Math.max(0, Math.floor(totalMins || 0));
+        const h = Math.floor(mAll / 60);
+        const m = mAll % 60;
+        if (h === 0) return `${m} phút`;
+        if (m === 0) return `${h} giờ`;
+        return `${h} giờ ${m} phút`;
+      };
+      const fmtShiftDuration = (startMs, endMs) => {
+        const diffMs = Math.max(0, (Number(endMs) || 0) - (Number(startMs) || 0));
+        return fmtShiftMins(Math.floor(diffMs / 60000));
+      };
+
+      const totalShiftMins = shifts.reduce(
+        (sum, sh) => sum + Math.floor(Math.max(0, (Number(sh.endTime) || 0) - (Number(sh.startTime) || 0)) / 60000),
+        0
+      );
+      const totalShiftOrders = shifts.reduce((s, sh) => s + (Number(sh.orderCount) || 0), 0);
+      const totalShiftCash = shifts.reduce((s, sh) => s + (Number(sh.cashTotal) || 0), 0);
+      const totalShiftTransfer = shifts.reduce((s, sh) => s + (Number(sh.transferTotal) || 0), 0);
+
+      // Bảng lịch sử ca (lọc theo tháng / khoảng ngày / nhân viên)
       shiftsBody.innerHTML = `
         <div class="overflow-hidden rounded-2xl border border-mist bg-white shadow-sea">
-          <div class="border-b border-mist px-5 py-3.5">
-            <h2 class="text-base font-extrabold text-deep">Lịch sử ca làm việc gần đây</h2>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-mist px-5 py-3.5">
+            <h2 class="text-base font-extrabold text-deep">Lịch sử ca làm việc</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="shiftStaffFilter" class="rounded-full border border-mist bg-white px-3 py-1.5 text-xs font-semibold text-deep">
+                <option value="">Tất cả nhân viên</option>
+                ${staff
+                  .map((s) => `<option value="${esc(s.id)}" ${shiftFilter.staffId === s.id ? 'selected' : ''}>${esc(s.code)} · ${esc(s.name)}</option>`)
+                  .join('')}
+              </select>
+              <input type="month" id="shiftMonthPicker" value="${esc(shiftFilter.month)}" title="Chọn nhanh theo tháng"
+                class="rounded-full border border-mist bg-white px-3 py-1.5 text-xs font-semibold text-deep tabular-nums" />
+              <div class="flex items-center gap-1.5">
+                <input type="date" id="shiftFrom" value="${esc(shiftFilter.from)}" aria-label="Từ ngày"
+                  class="rounded-full border border-mist bg-white px-3 py-1.5 text-xs font-semibold text-deep tabular-nums" />
+                <span class="text-xs font-semibold text-slate-400">đến</span>
+                <input type="date" id="shiftTo" value="${esc(shiftFilter.to)}" aria-label="Đến ngày"
+                  class="rounded-full border border-mist bg-white px-3 py-1.5 text-xs font-semibold text-deep tabular-nums" />
+              </div>
+              <button type="button" id="shiftApplyBtn" class="btn-primary !px-4 !py-1.5 text-xs">Áp dụng</button>
+              ${
+                shiftFilter.from || shiftFilter.to || shiftFilter.month || shiftFilter.staffId
+                  ? `<button type="button" id="shiftResetBtn" class="pos-btn-ghost !px-3 !py-1.5 text-xs">Tất cả</button>`
+                  : ''
+              }
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="pos-table">
@@ -1384,12 +1456,16 @@
                   <th class="text-right">Số đơn</th>
                   <th class="text-right">Tiền mặt</th>
                   <th class="text-right">Chuyển khoản</th>
+                  <th class="text-right">Tổng giờ làm</th>
                 </tr>
               </thead>
               <tbody>
-                ${shifts
-                  .map(
-                    (sh) => `
+                ${
+                  shifts.length === 0
+                    ? `<tr><td colspan="7" class="py-8 text-center text-sm text-slate-400">Không có ca làm việc nào trong khoảng thời gian đã chọn.</td></tr>`
+                    : shifts
+                        .map(
+                          (sh) => `
                   <tr class="!cursor-default">
                     <td class="font-bold text-deep">${esc(sh.staffCode)} · ${esc(sh.staffName)}</td>
                     <td class="text-xs text-slate-600 tabular-nums">${fmtDateShort(sh.startTime)}</td>
@@ -1397,13 +1473,57 @@
                     <td class="text-right font-bold tabular-nums">${sh.orderCount}</td>
                     <td class="text-right font-semibold text-deep tabular-nums">${fmtPrice(sh.cashTotal)}</td>
                     <td class="text-right font-semibold text-[#142274] tabular-nums">${fmtPrice(sh.transferTotal)}</td>
+                    <td class="text-right font-bold text-ocean tabular-nums whitespace-nowrap">${fmtShiftDuration(sh.startTime, sh.endTime)}</td>
                   </tr>`
-                  )
-                  .join('')}
+                        )
+                        .join('')
+                }
               </tbody>
+              ${
+                shifts.length > 0
+                  ? `<tfoot>
+                      <tr class="border-t-2 border-mist bg-foam/70 font-extrabold">
+                        <td colspan="3" class="text-xs uppercase tracking-wide text-deep">Tổng cộng (${shifts.length} ca)</td>
+                        <td class="text-right text-xs text-deep tabular-nums">${totalShiftOrders}</td>
+                        <td class="text-right text-xs text-deep tabular-nums">${fmtPrice(totalShiftCash)}</td>
+                        <td class="text-right text-xs text-[#142274] tabular-nums">${fmtPrice(totalShiftTransfer)}</td>
+                        <td class="text-right text-xs text-ocean tabular-nums whitespace-nowrap">${fmtShiftMins(totalShiftMins)}</td>
+                      </tr>
+                    </tfoot>`
+                  : ''
+              }
             </table>
           </div>
         </div>`;
+
+      document.getElementById('shiftMonthPicker')?.addEventListener('change', (e) => {
+        const val = e.target.value; // YYYY-MM
+        shiftFilter.month = val;
+        if (val) {
+          const [y, m] = val.split('-').map(Number);
+          const lastDay = new Date(y, m, 0).getDate();
+          shiftFilter.from = `${val}-01`;
+          shiftFilter.to = `${val}-${String(lastDay).padStart(2, '0')}`;
+        } else {
+          shiftFilter.from = '';
+          shiftFilter.to = '';
+        }
+        shiftFilter.staffId = document.getElementById('shiftStaffFilter')?.value || '';
+        loadStaff();
+      });
+
+      document.getElementById('shiftApplyBtn')?.addEventListener('click', () => {
+        shiftFilter.from = document.getElementById('shiftFrom')?.value || '';
+        shiftFilter.to = document.getElementById('shiftTo')?.value || '';
+        shiftFilter.staffId = document.getElementById('shiftStaffFilter')?.value || '';
+        shiftFilter.month = '';
+        loadStaff();
+      });
+
+      document.getElementById('shiftResetBtn')?.addEventListener('click', () => {
+        shiftFilter = { from: '', to: '', month: '', staffId: '' };
+        loadStaff();
+      });
 
       renderIcons();
     } catch (err) {
@@ -1414,25 +1534,48 @@
   }
 
   let resetPassStaff = null;
+  let editingStaffObj = null;
 
   function openStaffModal(st) {
     editingStaffId = st ? st.id : null;
+    editingStaffObj = st || null;
     document.getElementById('staffModalTitle').textContent = st ? 'Cập nhật nhân viên' : 'Thêm nhân viên mới';
     const codeEl = document.getElementById('stCode');
     codeEl.value = st ? st.code : '';
     codeEl.disabled = Boolean(st);
     document.getElementById('stName').value = st ? st.name : '';
     document.getElementById('stPhone').value = st && st.phone !== '—' ? st.phone : '';
-    document.getElementById('stShift').value = st ? st.defaultShift : 'Ca sáng (07:00 - 15:00)';
+    document.getElementById('stShift').value = st && ['Ca sáng', 'Ca chiều', 'Ca tối'].includes(st.defaultShift) ? st.defaultShift : 'Ca sáng';
+    const salEl = document.getElementById('stSalary');
+    if (salEl) {
+      const salVal = st ? Number(st.salary) || 0 : 0;
+      salEl.value = salVal > 0 ? salVal.toLocaleString('vi-VN') : '';
+    }
     const pwEl = document.getElementById('stPassword');
     pwEl.value = '';
     pwEl.placeholder = st ? 'Để trống nếu giữ nguyên mật khẩu cũ' : 'Nhập mật khẩu (tối thiểu 4 ký tự)';
     document.getElementById('stPasswordLabel').innerHTML = st
       ? 'Mật khẩu mới (tuỳ chọn)'
       : 'Mật khẩu đăng nhập <span class="text-[#E63946]">*</span>';
-    ['stCodeErr', 'stNameErr', 'stPhoneErr', 'stPasswordErr'].forEach((id) => (document.getElementById(id).hidden = true));
+    ['stCodeErr', 'stNameErr', 'stPhoneErr', 'stSalaryErr', 'stPasswordErr'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = true;
+    });
+    const delWrap = document.getElementById('staffDeleteWrap');
+    if (delWrap) delWrap.hidden = !(st && st.role !== 'admin');
     document.getElementById('staffModal').showModal();
+    renderIcons();
   }
+
+  function parseSalaryInput(raw) {
+    const digits = String(raw || '').replace(/[^\d]/g, '');
+    return digits ? Number(digits) : 0;
+  }
+
+  document.getElementById('stSalary')?.addEventListener('blur', (e) => {
+    const v = parseSalaryInput(e.target.value);
+    if (e.target.value.trim() !== '') e.target.value = v.toLocaleString('vi-VN');
+  });
 
   function openResetPassModal(staff) {
     resetPassStaff = staff;
@@ -1445,6 +1588,24 @@
 
   document.getElementById('addStaffBtn').addEventListener('click', () => openStaffModal(null));
   document.getElementById('staffModalCancel').addEventListener('click', () => document.getElementById('staffModal').close());
+  document.getElementById('staffDeleteBtn')?.addEventListener('click', async () => {
+    if (!editingStaffId || !editingStaffObj) return;
+    const target = editingStaffObj;
+    document.getElementById('staffModal').close();
+    const ok = await askConfirm(
+      'Xoá tài khoản nhân viên?',
+      `Xoá vĩnh viễn tài khoản <strong>${esc(target.name)} (${esc(target.code)})</strong>? Lịch sử đơn hàng vẫn được giữ nguyên.`,
+      'Xoá vĩnh viễn'
+    );
+    if (!ok) return;
+    try {
+      await API.staff.remove(target.id);
+      showToast(`Đã xoá nhân viên ${target.code}.`, 'success');
+      loadStaff();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
   document.getElementById('resetPassCancel').addEventListener('click', () => document.getElementById('resetPassModal').close());
 
   document.getElementById('resetPassForm').addEventListener('submit', async (e) => {
@@ -1473,6 +1634,7 @@
     const name = document.getElementById('stName').value.trim();
     const phone = document.getElementById('stPhone').value.trim();
     const defaultShift = document.getElementById('stShift').value;
+    const salary = parseSalaryInput(document.getElementById('stSalary')?.value);
     const password = document.getElementById('stPassword').value.trim();
 
     let valid = true;
@@ -1496,14 +1658,14 @@
 
     try {
       if (editingStaffId) {
-        await API.staff.update(editingStaffId, { name, phone, defaultShift, password });
+        await API.staff.update(editingStaffId, { name, phone, defaultShift, salary, password });
         document.getElementById('staffModal').close();
         showToast(`Đã cập nhật thông tin ${code}.`, 'success');
         loadStaff();
       } else {
-        const res = await API.staff.create({ code, name, phone, defaultShift, password });
+        const res = await API.staff.create({ code, name, phone, defaultShift, salary, password });
         document.getElementById('staffModal').close();
-        showToast(`Đã tạo tài khoản ${res.staff.code} với mật khẩu bạn đã đặt.`, 'success');
+        showToast(`Đã tạo tài khoản ${res.staff.code} với mức lương ${fmtPrice(salary)}/giờ.`, 'success');
         loadStaff();
       }
     } catch (err) {
@@ -1719,13 +1881,23 @@
                 <input type="tel" id="setPhone" class="pos-input tabular-nums" value="${esc(s.phone)}" required />
               </div>
               <div>
-                <label for="setTables" class="pos-label">Số bàn phục vụ</label>
-                <input type="number" id="setTables" class="pos-input tabular-nums bg-slate-50" value="${Number(s.tableCount || 15)}" readonly />
+                <label for="setEmail" class="pos-label">Email liên hệ</label>
+                <input type="email" id="setEmail" class="pos-input" value="${esc(s.email || 'tlu@blueisland.vn')}" required />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="setHours" class="pos-label">Giờ mở cửa (Thứ 2 – Thứ 7)</label>
+                <input type="text" id="setHours" class="pos-input tabular-nums" value="${esc(s.openHours)}" placeholder="07:00 - 21:30" required />
+              </div>
+              <div>
+                <label for="setSundayHours" class="pos-label">Giờ mở cửa (Chủ nhật)</label>
+                <input type="text" id="setSundayHours" class="pos-input tabular-nums" value="${esc(s.sundayHours || '08:00 - 21:00')}" placeholder="08:00 - 21:00" required />
               </div>
             </div>
             <div>
-              <label for="setHours" class="pos-label">Giờ mở cửa (T2 – CN)</label>
-              <input type="text" id="setHours" class="pos-input" value="${esc(s.openHours)}" required />
+              <label for="setTables" class="pos-label">Số bàn phục vụ</label>
+              <input type="number" id="setTables" class="pos-input tabular-nums bg-slate-50" value="${Number(s.tableCount || 15)}" readonly />
             </div>
           </div>
 
@@ -1743,19 +1915,56 @@
             </div>
 
             <div class="rounded-2xl border border-mist bg-white p-5 shadow-sea space-y-4">
-              <h2 class="text-base font-extrabold text-deep">Tài khoản nhận chuyển khoản (VietQR)</h2>
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-base font-extrabold text-deep">Tài khoản nhận chuyển khoản (VietQR)</h2>
+                <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-[#142274]">Chỉ Admin được chỉnh sửa</span>
+              </div>
               <div>
-                <label for="setBankName" class="pos-label">Ngân hàng</label>
-                <input type="text" id="setBankName" class="pos-input" value="${esc(s.bankName)}" required />
+                <label for="setBankCode" class="pos-label">Ngân hàng (chuẩn VietQR / NAPAS)</label>
+                <select id="setBankCode" class="pos-input" required>
+                  ${[
+                    ['MB', 'MB Bank (Quân Đội)'],
+                    ['VCB', 'Vietcombank'],
+                    ['TCB', 'Techcombank'],
+                    ['BIDV', 'BIDV'],
+                    ['ICB', 'VietinBank'],
+                    ['ACB', 'ACB (Á Châu)'],
+                    ['VPB', 'VPBank'],
+                    ['TPB', 'TPBank'],
+                    ['VBA', 'Agribank'],
+                    ['STB', 'Sacombank'],
+                    ['VIB', 'VIB'],
+                    ['HDB', 'HDBank'],
+                    ['MSB', 'MSB (Hàng Hải)'],
+                    ['OCB', 'OCB (Phương Đông)'],
+                    ['SHB', 'SHB'],
+                    ['EIB', 'Eximbank'],
+                    ['LPB', 'LPBank'],
+                    ['SEAB', 'SeABank'],
+                    ['NAB', 'Nam A Bank'],
+                    ['CAKE', 'CAKE by VPBank'],
+                    ['TIMO', 'Timo by BVBank']
+                  ]
+                    .map(([code, label]) => `<option value="${code}" ${(s.bankCode || 'MB') === code ? 'selected' : ''}>${esc(label)} (${code})</option>`)
+                    .join('')}
+                </select>
               </div>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label for="setBankAcc" class="pos-label">Số tài khoản</label>
-                  <input type="text" id="setBankAcc" class="pos-input font-mono tabular-nums" value="${esc(s.bankAccount)}" required />
+                  <input type="text" id="setBankAcc" class="pos-input font-mono tabular-nums" value="${esc(s.bankAccount)}" placeholder="VD: 0123456789" required />
                 </div>
                 <div>
-                  <label for="setBankOwner" class="pos-label">Chủ tài khoản</label>
-                  <input type="text" id="setBankOwner" class="pos-input uppercase" value="${esc(s.bankOwner)}" required />
+                  <label for="setBankOwner" class="pos-label">Chủ tài khoản (không dấu)</label>
+                  <input type="text" id="setBankOwner" class="pos-input uppercase" value="${esc(s.bankOwner)}" placeholder="VD: NGUYEN VAN A" required />
+                </div>
+              </div>
+              <div class="flex flex-col items-center gap-3 rounded-2xl border border-shallow bg-foam p-3 sm:flex-row">
+                <img id="adminQrPreview" src="" alt="Xem trước VietQR" class="h-32 w-32 shrink-0 rounded-xl border border-mist bg-white object-contain p-1" />
+                <div class="text-xs text-slate-600 space-y-1">
+                  <p class="font-bold text-deep">Xem trước mã VietQR thật</p>
+                  <p>Bạn có thể mở app ngân hàng quét thử ngay mã này để kiểm tra đúng tài khoản nhận tiền.</p>
+                  <p class="text-[11px] text-slate-500">Khi khách đặt đơn chuyển khoản, hệ thống tự tạo mã riêng theo <strong>mã đơn</strong> và <strong>tổng tiền đơn</strong>, và tự hết hạn ngay khi nhân viên xác nhận.</p>
                 </div>
               </div>
             </div>
@@ -1768,21 +1977,42 @@
           </div>
         </form>`;
 
+      const updateQrPreview = () => {
+        const code = document.getElementById('setBankCode').value.trim();
+        const acc = document.getElementById('setBankAcc').value.replace(/[^0-9A-Za-z]/g, '');
+        const owner = document.getElementById('setBankOwner').value.trim().toUpperCase();
+        const img = document.getElementById('adminQrPreview');
+        if (img && code && acc) {
+          img.src = `https://img.vietqr.io/image/${encodeURIComponent(code)}-${encodeURIComponent(acc)}-compact2.png?amount=30000&addInfo=${encodeURIComponent('BLUEISLAND TEST')}&accountName=${encodeURIComponent(owner)}`;
+        }
+      };
+      updateQrPreview();
+      ['setBankCode', 'setBankAcc', 'setBankOwner'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', updateQrPreview);
+        document.getElementById(id)?.addEventListener('change', updateQrPreview);
+      });
+
       document.getElementById('settingsForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
+          const bankSelect = document.getElementById('setBankCode');
+          const bankCode = bankSelect.value.trim();
+          const bankLabel = bankSelect.options[bankSelect.selectedIndex]?.textContent?.replace(/\s*\([^)]+\)\s*$/, '') || bankCode;
           await API.settings.update({
             storeName: document.getElementById('setStoreName').value.trim(),
             address: document.getElementById('setAddress').value.trim(),
             phone: document.getElementById('setPhone').value.trim(),
+            email: document.getElementById('setEmail').value.trim(),
             openHours: document.getElementById('setHours').value.trim(),
+            sundayHours: document.getElementById('setSundayHours').value.trim(),
             studentDiscountEnabled: document.getElementById('setStuEnable').checked,
             studentDiscountPercent: Math.min(50, Math.max(0, Number(document.getElementById('setStuPercent').value) || 0)),
-            bankName: document.getElementById('setBankName').value.trim(),
+            bankCode,
+            bankName: bankLabel,
             bankAccount: document.getElementById('setBankAcc').value.trim(),
             bankOwner: document.getElementById('setBankOwner').value.trim().toUpperCase()
           });
-          showToast('Đã lưu cài đặt hệ thống.', 'success');
+          showToast('Đã lưu cài đặt hệ thống vào MySQL.', 'success');
         } catch (err) {
           showToast(err.message, 'error');
         }

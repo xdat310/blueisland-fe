@@ -282,14 +282,20 @@ section[id] { scroll-margin-top: 6rem; }
 .menu-card:hover { box-shadow: var(--shadow-sea-lg); border-color: var(--shallow); }
 .menu-card .menu-img {
   position: relative;
+  width: 100%;
   aspect-ratio: 4 / 3;
+  flex-shrink: 0;
   overflow: hidden;
   background: linear-gradient(135deg, var(--ocean), var(--lagoon));
 }
 .menu-card .menu-img img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
   object-fit: cover;
+  object-position: center;
+  display: block;
   transition: transform 500ms ease;
 }
 .menu-card:hover .menu-img img { transform: scale(1.05); } /* inside overflow-hidden – no layout shift */
@@ -637,6 +643,8 @@ section[id] { scroll-margin-top: 6rem; }
   border-radius: 0.625rem;
   font-size: 0.8125rem;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   color: var(--muted);
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;

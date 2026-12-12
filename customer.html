@@ -46,7 +46,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261130b" />
 </head>
 
 <body class="bg-foam font-sans text-ink antialiased">
@@ -175,12 +175,13 @@
         <div class="mt-4 border-t border-mist pt-3">
           <p class="pos-label">Phương thức thanh toán</p>
           <div class="pos-seg" id="payMethodSeg">
-            <button type="button" data-pay="cash" aria-pressed="true"><i data-lucide="banknote" class="h-3.5 w-3.5"></i> Tiền mặt tại quầy</button>
-            <button type="button" data-pay="transfer" aria-pressed="false"><i data-lucide="qr-code" class="h-3.5 w-3.5"></i> Chuyển khoản</button>
+            <button type="button" data-pay="cash" aria-pressed="true" class="!px-2 !text-xs leading-tight text-center"><i data-lucide="banknote" class="h-3.5 w-3.5 shrink-0"></i> <span id="cashPayLabel" style="text-wrap:balance">Tiền mặt tại quầy</span></button>
+            <button type="button" data-pay="transfer" aria-pressed="false" class="!px-2 !text-xs leading-tight text-center"><i data-lucide="qr-code" class="h-3.5 w-3.5 shrink-0"></i> <span>Chuyển khoản</span></button>
           </div>
           <div id="transferHint" class="mt-2 hidden rounded-xl border border-shallow bg-foam p-2.5 text-xs text-deep">
-            <p class="font-bold">Chuyển khoản VietQR · MB Bank</p>
-            <p class="mt-0.5 text-slate-600">STK: <strong class="font-mono">999988886666</strong> · BLUEISLAND COFFEE</p>
+            <p class="font-bold" id="transferBankTitle">Chuyển khoản VietQR</p>
+            <p class="mt-0.5 text-slate-600" id="transferBankInfo">Đang tải thông tin tài khoản...</p>
+            <p class="mt-1 text-[11px] text-slate-500">Bấm <strong>Đặt món ngay</strong> để sinh mã VietQR riêng theo đúng số tiền đơn này.</p>
           </div>
         </div>
 
@@ -290,12 +291,28 @@
     </div>
   </dialog>
 
+  <!-- Modal thanh toán VietQR theo từng đơn -->
+  <dialog id="qrPayModal" class="pos-modal w-full max-w-sm rounded-3xl border border-mist bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50">
+    <div class="p-6">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display text-lg font-extrabold text-deep">Thanh toán VietQR</h2>
+          <p id="qrOrderCodeText" class="text-xs font-mono font-bold text-ocean"></p>
+        </div>
+        <button type="button" id="closeQrModalBtn" class="rounded-full p-1.5 text-slate-400 hover:bg-foam hover:text-deep cursor-pointer" aria-label="Đóng">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div id="qrModalBody" class="mt-4"></div>
+    </div>
+  </dialog>
+
   <!-- Toast -->
   <div id="toastRegion" class="pos-toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="assets/js/menu-data.js?v=20261123h"></script>
-  <script src="assets/js/customer.js?v=20261124c"></script>
+  <script src="assets/js/menu-data.js?v=20261130g"></script>
+  <script src="assets/js/customer.js?v=20261130g"></script>
 </body>
 
 </html>

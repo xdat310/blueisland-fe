@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://127.0.0.1:5500/api');
+  const API_BASE = window.BI_API_BASE || (window.location.port === '8000' ? '/api' : 'http://127.0.0.1:8000/api');
   const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
 
   const CATEGORIES = [
@@ -18,12 +18,20 @@
     { id: 'other', label: 'Matcha & Khác' }
   ];
 
-  const TOPPINGS = [
-    { id: 'kem-muoi', name: 'Kem muối biển', price: 7000 },
-    { id: 'kem-trung', name: 'Kem trứng nướng', price: 8000 },
-    { id: 'tran-chau', name: 'Trân châu trắng', price: 5000 },
-    { id: 'thach-dao', name: 'Thạch đào', price: 5000 }
-  ];
+  let TOPPINGS = [];
+
+  async function loadToppingsFromApi() {
+    try {
+      const res = await fetch(`${API_BASE}/toppings`);
+      if (!res.ok) return;
+      const list = await res.json();
+      if (Array.isArray(list)) {
+        TOPPINGS = list.map((t) => ({ id: String(t.id), name: t.name, price: Number(t.price) || 0 }));
+      }
+    } catch {
+      /* giữ nguyên nếu lỗi mạng */
+    }
+  }
 
   // Danh mục tài khoản nhân viên (Đã xóa dữ liệu mẫu - Tài khoản sẽ được cấp từ Backend)
   const STAFF_DIRECTORY = {};
@@ -116,6 +124,106 @@
   };
 
   let orders = [];
+  let storeSettings = {
+    bankCode: 'MB',
+    bankName: 'MB Bank (Quân Đội)',
+    bankAccount: '999988886666',
+    bankOwner: 'BLUEISLAND COFFEE'
+  };
+
+  function buildVietQrUrl(orderCode, amount) {
+    const code = encodeURIComponent(storeSettings.bankCode || 'MB');
+    const acc = encodeURIComponent(storeSettings.bankAccount || '');
+    const addInfo = encodeURIComponent(`BLUEISLAND ${orderCode}`);
+    const accName = encodeURIComponent(storeSettings.bankOwner || '');
+    return `https://img.vietqr.io/image/${code}-${acc}-compact2.png?amount=${Math.max(0, Math.round(Number(amount) || 0))}&addInfo=${addInfo}&accountName=${accName}`;
+  }
+
+  async function loadStoreSettings() {
+    try {
+      const res = await fetch(`${API_BASE}/settings`);
+      if (res.ok) {
+        const data = await res.json();
+        storeSettings = { ...storeSettings, ...data };
+        renderCart();
+      }
+    } catch {
+      /* giữ cấu hình mặc định nếu mất mạng */
+    }
+  }
+
+  function openStaffQrModal(order) {
+    const modal = document.getElementById('staffQrModal');
+    const body = document.getElementById('staffQrBody');
+    const codeEl = document.getElementById('staffQrOrderCode');
+    if (!modal || !body) return;
+    if (codeEl) codeEl.textContent = `Mã đơn: ${order.id}`;
+
+    if (order.status !== 'waiting') {
+      body.innerHTML = `
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+          <p class="text-sm font-extrabold text-emerald-900">Mã QR đã hết hạn</p>
+          <p class="mt-1 text-xs text-emerald-700">Đơn ${esc(order.id)} đã được xác nhận thanh toán (${esc(order.status)}).</p>
+        </div>`;
+      if (!modal.open) modal.showModal();
+      renderIcons();
+      return;
+    }
+
+    const qrUrl = buildVietQrUrl(order.id, order.total);
+    body.innerHTML = `
+      <div class="flex flex-col items-center text-center">
+        <div class="overflow-hidden rounded-2xl border border-mist bg-white p-2 shadow-sm">
+          <img src="${qrUrl}" alt="VietQR ${esc(order.id)}" class="h-56 w-56 object-contain" />
+        </div>
+        <div class="mt-3 w-full rounded-2xl border border-mist bg-foam p-3 text-left text-xs space-y-1">
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Ngân hàng</span><strong class="text-deep">${esc(storeSettings.bankName || storeSettings.bankCode)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Số tài khoản</span><strong class="font-mono text-deep">${esc(storeSettings.bankAccount)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Chủ tài khoản</span><strong class="text-deep">${esc(storeSettings.bankOwner)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Số tiền</span><strong class="text-[#E63946] tabular-nums">${fmtPrice(order.total)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Nội dung CK</span><strong class="font-mono text-ocean">BLUEISLAND ${esc(order.id)}</strong></div>
+        </div>
+        <button type="button" id="confirmStaffQrPaidBtn" class="btn-primary mt-4 w-full justify-center py-2.5 text-xs">
+          <i data-lucide="check-circle-2" class="h-4 w-4"></i> Xác nhận đã nhận tiền &amp; Pha chế (Hết hạn QR)
+        </button>
+      </div>`;
+
+    document.getElementById('confirmStaffQrPaidBtn')?.addEventListener('click', async () => {
+      if (order.dbId && currentStaff?.token) {
+        try {
+          const res = await fetch(`${API_BASE}/orders/${order.dbId}/status`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${currentStaff.token}`
+            },
+            body: JSON.stringify({ status: 'preparing' })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || 'Không thể xác nhận đơn');
+          }
+        } catch (err) {
+          showToast(err.message, 'error');
+          return;
+        }
+      }
+      order.status = 'preparing';
+      saveOrders();
+      updateQueueBadge();
+      renderQueue();
+      renderHistory();
+      openStaffQrModal(order);
+      showToast(`Đã xác nhận đơn ${order.id} — Mã QR đã hết hạn.`, 'success');
+    });
+
+    if (!modal.open) modal.showModal();
+    renderIcons();
+  }
+
+  document.getElementById('closeStaffQrBtn')?.addEventListener('click', () => {
+    document.getElementById('staffQrModal')?.close();
+  });
 
   // Tự động xóa sạch toàn bộ lịch sử đơn cũ trong localStorage
   try {
@@ -237,6 +345,7 @@
   function startShift(staff) {
     currentStaff = {
       ...staff,
+      startedAtTs: staff.startedAtTs || Date.now(),
       startedAt: staff.startedAt || new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     };
     localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentStaff));
@@ -250,11 +359,15 @@
     if (nameEl) nameEl.textContent = `${currentStaff.name} (${currentStaff.code})`;
     if (shiftEl) shiftEl.textContent = `${currentStaff.shift} · Vào ca ${currentStaff.startedAt}`;
 
+    loadStoreSettings();
+    loadToppingsFromApi();
     loadMenuFromApi();
     loadOrders();
     initOrderScreen();
     renderQueue();
     renderHistory();
+    const initialPosTab = window.location.hash.replace(/^#/, '');
+    switchPosTab(panels[initialPosTab] ? initialPosTab : 'order', false);
     renderIcons();
   }
 
@@ -267,7 +380,7 @@
 
     if (currentStaff?.token) {
       try {
-        await fetch(`${API_BASE}/staff/shifts/close`, {
+        const res = await fetch(`${API_BASE}/staff/shifts/close`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -275,8 +388,19 @@
           },
           body: JSON.stringify({ started_at_ts: currentStaff.startedAtTs || null })
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          showToast(
+            res.status === 401
+              ? 'Phiên đăng nhập đã hết hạn nên không lưu được ca. Vui lòng đăng nhập lại!'
+              : errData.detail || `Không lưu được ca lên hệ thống (HTTP ${res.status}).`,
+            'error'
+          );
+          if (res.status !== 401) return;
+        }
       } catch (err) {
-        console.warn('Không ghi được ca lên Backend:', err);
+        showToast('Không thể kết nối Backend để lưu ca làm việc.', 'error');
+        return;
       }
     }
 
@@ -310,24 +434,32 @@
     history: document.getElementById('panelHistory')
   };
 
-  function switchPosTab(tabName) {
-    activePosTab = tabName;
+  function switchPosTab(tabName, updateHash = true) {
+    const target = panels[tabName] ? tabName : 'order';
+    activePosTab = target;
     posTabs.forEach((btn) => {
-      const selected = btn.dataset.tab === tabName;
+      const selected = btn.dataset.tab === target;
       btn.setAttribute('aria-selected', String(selected));
       btn.tabIndex = selected ? 0 : -1;
     });
     Object.entries(panels).forEach(([k, panel]) => {
       if (!panel) return;
-      panel.hidden = k !== tabName;
+      panel.hidden = k !== target;
     });
-    if (tabName === 'queue') renderQueue();
-    if (tabName === 'history') renderHistory();
+    if (updateHash && window.location.hash !== `#${target}`) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${target}`);
+    }
+    if (target === 'queue') renderQueue();
+    if (target === 'history') renderHistory();
     renderIcons();
   }
 
   posTabs.forEach((btn) => {
     btn.addEventListener('click', () => switchPosTab(btn.dataset.tab));
+  });
+  window.addEventListener('hashchange', () => {
+    const h = window.location.hash.replace(/^#/, '');
+    if (panels[h]) switchPosTab(h, false);
   });
 
   /* ---------- 2. Tab Order mới ---------- */
@@ -878,9 +1010,11 @@
     const transferBox = document.getElementById('transferBox');
     if (transferBox) {
       transferBox.innerHTML = `
-        <div class="rounded-2xl border border-mist bg-foam p-3 text-xs text-slate-600">
-          <p class="font-bold text-deep">Chuyển khoản VietQR · BlueIsland TLU</p>
-          <p class="mt-1">Số tiền: <strong class="text-[#E63946]">${fmtPrice(total)}</strong></p>
+        <div class="rounded-2xl border border-mist bg-foam p-3 text-xs text-slate-600 space-y-1">
+          <p class="font-bold text-deep">Chuyển khoản VietQR · ${esc(storeSettings.bankName || storeSettings.bankCode)}</p>
+          <p>STK: <strong class="font-mono text-deep">${esc(storeSettings.bankAccount)}</strong> · ${esc(storeSettings.bankOwner)}</p>
+          <p>Số tiền: <strong class="text-[#E63946]">${fmtPrice(total)}</strong></p>
+          <p class="text-[11px] text-slate-500">Bấm gửi đơn để tạo mã VietQR riêng cho đơn này (tự hết hạn sau khi xác nhận).</p>
         </div>
       `;
     }
@@ -995,6 +1129,9 @@
         renderQueue();
         renderHistory();
         showToast(`Đã lưu và gửi đơn ${savedOrder.id} sang pha chế!`, 'success');
+        if (savedOrder.payMethod === 'transfer') {
+          openStaffQrModal(savedOrder);
+        }
         return;
       } catch (err) {
         showToast('Lỗi gửi đơn: ' + err.message, 'error');
@@ -1120,6 +1257,13 @@
                             class="btn-primary flex-1 justify-center !py-2 !px-3 text-xs">
                             ${esc(col.actionLabel)}
                           </button>
+                          ${
+                            col.id === 'waiting' && o.payMethod === 'transfer'
+                              ? `<button type="button" data-show-qr="${o.id}" class="pos-icon-btn !text-[#142274]" title="Xem mã VietQR">
+                                  <i data-lucide="qr-code" class="h-4 w-4"></i>
+                                </button>`
+                              : ''
+                          }
                           <button type="button" data-detail="${o.id}" class="pos-icon-btn" title="Chi tiết / In hoá đơn">
                             <i data-lucide="printer" class="h-4 w-4"></i>
                           </button>
@@ -1161,6 +1305,13 @@
         saveOrders();
         renderQueue();
         showToast(`Đơn ${order.id} đã chuyển sang trạng thái tiếp theo.`, 'success');
+      });
+    });
+
+    board.querySelectorAll('[data-show-qr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const order = orders.find((o) => o.id === btn.dataset.showQr);
+        if (order) openStaffQrModal(order);
       });
     });
 

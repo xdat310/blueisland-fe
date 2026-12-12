@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.BI_API_BASE || (['5500', '8000'].includes(window.location.port) ? '/api' : 'http://localhost:5500/api');
+  const API_BASE = window.BI_API_BASE || (window.location.port === '8000' ? '/api' : 'http://127.0.0.1:8000/api');
   const SESSION_KEY = 'bi_pos_session';
   const USER_KEY = 'blueisland_user';
   const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
@@ -25,12 +25,20 @@
     { id: 'other', label: 'Khác' }
   ];
 
-  const TOPPINGS = [
-    { id: 'tran-chau', name: 'Trân châu trắng', price: 5000 },
-    { id: 'thach-dua', name: 'Thạch dừa', price: 5000 },
-    { id: 'kem-cheese', name: 'Kem cheese', price: 8000 },
-    { id: 'dao-mieng', name: 'Đào miếng', price: 10000 }
-  ];
+  let TOPPINGS = [];
+
+  async function loadToppingsFromApi() {
+    try {
+      const res = await fetch(`${API_BASE}/toppings`);
+      if (!res.ok) return;
+      const list = await res.json();
+      if (Array.isArray(list)) {
+        TOPPINGS = list.map((t) => ({ id: String(t.id), name: t.name, price: Number(t.price) || 0 }));
+      }
+    } catch {
+      /* giữ nguyên nếu lỗi mạng */
+    }
+  }
 
   const fmtPrice = (n) => Math.round(Number(n || 0)).toLocaleString('vi-VN') + 'đ';
   const esc = (s) =>
@@ -54,8 +62,8 @@
       type === 'success'
         ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
         : type === 'error'
-        ? 'border-red-200 bg-red-50 text-red-900'
-        : 'border-shallow bg-white text-deep';
+          ? 'border-red-200 bg-red-50 text-red-900'
+          : 'border-shallow bg-white text-deep';
     const icon = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'bell';
     const toast = document.createElement('div');
     toast.className = `flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-sea-lg transition-opacity ${colors}`;
@@ -264,9 +272,11 @@
 
   /* ---------- Tabs chuyển Đặt món / Đơn của tôi ---------- */
   const custTabs = document.querySelectorAll('#custTabs [data-tab]');
-  function switchTab(tab) {
+  const VALID_CUST_TABS = new Set(['order', 'orders']);
+  function switchTab(tab, updateHash = true) {
+    const target = VALID_CUST_TABS.has(tab) ? tab : 'order';
     custTabs.forEach((b) => {
-      const active = b.dataset.tab === tab;
+      const active = b.dataset.tab === target;
       b.setAttribute('aria-selected', String(active));
       b.className = active
         ? 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer bg-[#142274] text-white'
@@ -274,19 +284,157 @@
     });
     const panelOrder = document.getElementById('panelOrder');
     const panelOrders = document.getElementById('panelOrders');
-    panelOrder.hidden = tab !== 'order';
-    panelOrder.classList.toggle('hidden', tab !== 'order');
-    panelOrders.hidden = tab !== 'orders';
-    panelOrders.classList.toggle('hidden', tab !== 'orders');
-    if (tab === 'orders') loadMyOrders();
+    panelOrder.hidden = target !== 'order';
+    panelOrder.classList.toggle('hidden', target !== 'order');
+    panelOrders.hidden = target !== 'orders';
+    panelOrders.classList.toggle('hidden', target !== 'orders');
+    if (updateHash && window.location.hash !== `#${target}`) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${target}`);
+    }
+    if (target === 'orders') loadMyOrders();
     renderIcons();
   }
   custTabs.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  window.addEventListener('hashchange', () => {
+    const h = window.location.hash.replace(/^#/, '');
+    if (VALID_CUST_TABS.has(h)) switchTab(h, false);
+  });
 
   /* ---------- Menu & Đơn của bạn ---------- */
   let activeCat = 'all';
   let searchQuery = '';
   const GUEST_ORDERS_KEY = 'blueisland_guest_orders';
+  let storeSettings = {
+    bankCode: 'MB',
+    bankName: 'MB Bank (Quân Đội)',
+    bankAccount: '999988886666',
+    bankOwner: 'BLUEISLAND COFFEE'
+  };
+
+  function buildVietQrUrl(orderCode, amount) {
+    const code = encodeURIComponent(storeSettings.bankCode || 'MB');
+    const acc = encodeURIComponent(storeSettings.bankAccount || '');
+    const addInfo = encodeURIComponent(`BLUEISLAND ${orderCode}`);
+    const accName = encodeURIComponent(storeSettings.bankOwner || '');
+    return `https://img.vietqr.io/image/${code}-${acc}-compact2.png?amount=${Math.max(0, Math.round(Number(amount) || 0))}&addInfo=${addInfo}&accountName=${accName}`;
+  }
+
+  function renderTransferHint() {
+    const titleEl = document.getElementById('transferBankTitle');
+    const infoEl = document.getElementById('transferBankInfo');
+    if (titleEl) titleEl.textContent = `Chuyển khoản VietQR · ${storeSettings.bankName || storeSettings.bankCode}`;
+    if (infoEl) {
+      infoEl.innerHTML = `STK: <strong class="font-mono">${esc(storeSettings.bankAccount || 'Chưa cấu hình')}</strong> · ${esc(storeSettings.bankOwner || '')}`;
+    }
+  }
+
+  async function loadStoreSettings() {
+    try {
+      const res = await fetch(`${API_BASE}/settings`);
+      if (res.ok) {
+        const data = await res.json();
+        storeSettings = { ...storeSettings, ...data };
+      }
+    } catch {
+      /* giữ cấu hình mặc định nếu mất mạng */
+    }
+    renderTransferHint();
+  }
+
+  let qrPollTimer = null;
+  function stopQrPoll() {
+    if (qrPollTimer) {
+      clearInterval(qrPollTimer);
+      qrPollTimer = null;
+    }
+  }
+
+  function renderQrModalContent(order) {
+    const body = document.getElementById('qrModalBody');
+    const codeEl = document.getElementById('qrOrderCodeText');
+    if (!body) return;
+    if (codeEl) codeEl.textContent = `Mã đơn: ${order.order_code}`;
+
+    const isWaiting = order.status === 'waiting';
+    if (!isWaiting) {
+      stopQrPoll();
+      const isCancelled = order.status === 'cancelled';
+      body.innerHTML = `
+        <div class="rounded-2xl border ${isCancelled ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'} p-5 text-center">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full ${isCancelled ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-700'}">
+            <i data-lucide="${isCancelled ? 'x-circle' : 'check-circle-2'}" class="h-7 w-7"></i>
+          </div>
+          <p class="mt-3 text-sm font-extrabold ${isCancelled ? 'text-red-800' : 'text-emerald-900'}">
+            ${isCancelled ? 'Mã QR đã hết hiệu lực' : 'Đã xác nhận đơn — Mã QR đã hết hạn'}
+          </p>
+          <p class="mt-1 text-xs ${isCancelled ? 'text-red-700' : 'text-emerald-700'}">
+            ${isCancelled ? 'Đơn hàng này đã bị huỷ, vui lòng không chuyển khoản theo mã cũ.' : 'Nhân viên đã xác nhận đơn của bạn. Mã QR này đã được khoá tự động.'}
+          </p>
+          <p class="mt-2 font-mono text-xs font-bold text-slate-600">Tổng tiền: ${fmtPrice(order.total)}</p>
+        </div>`;
+      renderIcons();
+      return;
+    }
+
+    const qrUrl = buildVietQrUrl(order.order_code, order.total);
+    body.innerHTML = `
+      <div class="flex flex-col items-center text-center">
+        <div class="overflow-hidden rounded-2xl border border-mist bg-white p-2 shadow-sm">
+          <img src="${qrUrl}" alt="Mã VietQR thanh toán đơn ${esc(order.order_code)}" class="h-60 w-60 object-contain" />
+        </div>
+        <div class="mt-3 w-full rounded-2xl border border-mist bg-foam p-3 text-left text-xs space-y-1">
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Ngân hàng</span><strong class="text-deep">${esc(storeSettings.bankName || storeSettings.bankCode)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Số tài khoản</span><strong class="font-mono text-deep">${esc(storeSettings.bankAccount)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Chủ tài khoản</span><strong class="text-deep">${esc(storeSettings.bankOwner)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Số tiền</span><strong class="text-[#E63946] tabular-nums">${fmtPrice(order.total)}</strong></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-500">Nội dung CK</span><strong class="font-mono text-ocean">BLUEISLAND ${esc(order.order_code)}</strong></div>
+        </div>
+        <p class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800 border border-amber-200">
+          <i data-lucide="clock" class="h-3.5 w-3.5"></i> Đang chờ nhân viên xác nhận (mã QR tự hết hạn ngay sau khi xác nhận)
+        </p>
+      </div>`;
+    renderIcons();
+  }
+
+  function openQrModal(order) {
+    const modal = document.getElementById('qrPayModal');
+    if (!modal) return;
+    stopQrPoll();
+    let current = { ...order };
+    renderQrModalContent(current);
+    if (!modal.open) modal.showModal();
+
+    if (current.status === 'waiting') {
+      qrPollTimer = setInterval(async () => {
+        if (!modal.open) {
+          stopQrPoll();
+          return;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/orders/track?codes=${encodeURIComponent(current.order_code)}`);
+          if (!res.ok) return;
+          const rows = await res.json();
+          const latest = rows[0];
+          if (latest && latest.status !== current.status) {
+            current.status = latest.status;
+            renderQrModalContent(current);
+            loadMyOrders(true);
+            if (current.status !== 'waiting') {
+              showToast('Nhân viên đã xác nhận đơn — Mã QR đã hết hạn.', 'success');
+            }
+          }
+        } catch {
+          /* bỏ qua lỗi mạng tạm thời */
+        }
+      }, 4000);
+    }
+  }
+
+  document.getElementById('closeQrModalBtn')?.addEventListener('click', () => {
+    stopQrPoll();
+    document.getElementById('qrPayModal')?.close();
+  });
+  document.getElementById('qrPayModal')?.addEventListener('close', stopQrPoll);
   const cart = {
     type: 'dine-in',
     table: 'B01',
@@ -341,10 +489,9 @@
       <article class="menu-card group cursor-pointer hover:border-ocean select-none" data-item-idx="${idx}">
         <div class="menu-img aspect-[4/3]">
           <img src="${esc(item.img || 'assets/images/logo.png')}" alt="${esc(item.name)}" loading="lazy" />
-          ${
-            item.tag
-              ? `<span class="menu-tag !text-[#E63946] !bg-white/95 border border-[#E63946]/20 shadow-sm">${esc(item.tag)}</span>`
-              : ''
+          ${item.tag
+            ? `<span class="menu-tag !text-[#E63946] !bg-white/95 border border-[#E63946]/20 shadow-sm">${esc(item.tag)}</span>`
+            : ''
           }
         </div>
         <div class="flex flex-1 flex-col justify-between p-3.5">
@@ -446,12 +593,11 @@
           <p class="pos-label">Mức đường</p>
           <div class="grid grid-cols-4 gap-1.5" id="optSugarGroup">
             ${['100%', '70%', '50%', '0%']
-              .map(
-                (s, i) => `<button type="button" data-sugar="${s}" class="rounded-xl border py-1.5 text-xs font-semibold cursor-pointer ${
-                  i === 0 ? 'border-ocean bg-shallow/60 font-bold text-deep' : 'border-mist bg-foam text-slate-600'
-                }">${s}</button>`
-              )
-              .join('')}
+        .map(
+          (s, i) => `<button type="button" data-sugar="${s}" class="rounded-xl border py-1.5 text-xs font-semibold cursor-pointer ${i === 0 ? 'border-ocean bg-shallow/60 font-bold text-deep' : 'border-mist bg-foam text-slate-600'
+            }">${s}</button>`
+        )
+        .join('')}
           </div>
         </div>
 
@@ -459,12 +605,11 @@
           <p class="pos-label">Mức đá</p>
           <div class="grid grid-cols-4 gap-1.5" id="optIceGroup">
             ${['100%', '70%', 'Ít đá', 'Nóng']
-              .map(
-                (ic, i) => `<button type="button" data-ice="${ic}" class="rounded-xl border py-1.5 text-xs font-semibold cursor-pointer ${
-                  i === 0 ? 'border-ocean bg-shallow/60 font-bold text-deep' : 'border-mist bg-foam text-slate-600'
-                }">${ic}</button>`
-              )
-              .join('')}
+        .map(
+          (ic, i) => `<button type="button" data-ice="${ic}" class="rounded-xl border py-1.5 text-xs font-semibold cursor-pointer ${i === 0 ? 'border-ocean bg-shallow/60 font-bold text-deep' : 'border-mist bg-foam text-slate-600'
+            }">${ic}</button>`
+        )
+        .join('')}
           </div>
         </div>
 
@@ -472,11 +617,11 @@
           <p class="pos-label">Topping thêm</p>
           <div class="grid grid-cols-2 gap-2" id="optToppingGroup">
             ${TOPPINGS.map(
-              (t) => `<button type="button" data-tp="${t.id}" class="flex items-center justify-between rounded-xl border border-mist bg-foam px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
+          (t) => `<button type="button" data-tp="${t.id}" class="flex items-center justify-between rounded-xl border border-mist bg-foam px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
                 <span>${esc(t.name)}</span>
                 <span class="font-bold text-ocean tabular-nums">+${fmtPrice(t.price)}</span>
               </button>`
-            ).join('')}
+        ).join('')}
           </div>
         </div>
 
@@ -733,7 +878,11 @@
       document.getElementById('customerPhone').value = '';
       setMobileCartOpen(false);
       showToast(`Đặt món thành công! Mã đơn: ${data.order_code}`, 'success');
-      if (sess?.token) switchTab('orders');
+      if (data.payment_method === 'transfer') {
+        openQrModal(data);
+      } else if (sess?.token) {
+        switchTab('orders');
+      }
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -843,8 +992,16 @@
                       .join('');
                     const payHtml =
                       o.payment_method === 'transfer'
-                        ? `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>`
-                        : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>Tiền mặt</span>`;
+                        ? o.status === 'waiting'
+                          ? `<div class="flex flex-col items-start gap-1">
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <button type="button" data-open-qr="${esc(o.order_code)}" class="inline-flex items-center gap-1 rounded-lg bg-[#142274] px-2 py-1 text-[11px] font-bold text-white hover:bg-ocean cursor-pointer"><i data-lucide="qr-code" class="h-3 w-3"></i>Quét VietQR</button>
+                            </div>`
+                          : `<div class="flex flex-col items-start gap-0.5">
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <span class="text-[10px] font-semibold text-slate-400">QR đã hết hạn</span>
+                            </div>`
+                        : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>${o.order_type === 'takeaway' ? 'Thanh toán khi nhận hàng' : 'Tiền mặt'}</span>`;
                     const typeHtml = o.order_type === 'dine-in'
                       ? `Tại quán · Bàn ${esc(o.table_code || '')}`
                       : `Mang đi${o.phone_number ? ` · <span class="text-slate-600">${esc(o.phone_number)}</span>` : ''}${o.address ? `<br><span class="text-xs text-slate-500">${esc(o.address)}</span>` : ''}`;
@@ -858,8 +1015,8 @@
                         <td class="whitespace-nowrap text-right font-extrabold text-[#E63946] tabular-nums">${fmtPrice(o.total)}</td>
                         <td class="whitespace-nowrap">${statusBadge(o.status)}</td>
                       </tr>`;
-                  })
-                  .join('')}
+          })
+          .join('')}
               </tbody>
             </table>
           </div>
@@ -868,6 +1025,12 @@
           <button type="button" id="ordersLoginBtn" class="font-semibold text-ocean hover:underline cursor-pointer">Đăng nhập tài khoản</button> để xem thêm đơn hàng và quản lý tài khoản.
         </div>`;
       document.getElementById('ordersLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
+      body.querySelectorAll('[data-open-qr]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = guestOrders.find((x) => x.order_code === btn.dataset.openQr);
+          if (found) openQrModal(found);
+        });
+      });
       renderIcons();
       return;
     }
@@ -946,8 +1109,16 @@
                       .join('');
                     const payHtml =
                       o.payment_method === 'transfer'
-                        ? `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>`
-                        : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>Tiền mặt</span>`;
+                        ? o.status === 'waiting'
+                          ? `<div class="flex flex-col items-start gap-1">
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <button type="button" data-open-qr="${esc(o.order_code)}" class="inline-flex items-center gap-1 rounded-lg bg-[#142274] px-2 py-1 text-[11px] font-bold text-white hover:bg-ocean cursor-pointer"><i data-lucide="qr-code" class="h-3 w-3"></i>Quét VietQR</button>
+                            </div>`
+                          : `<div class="flex flex-col items-start gap-0.5">
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <span class="text-[10px] font-semibold text-slate-400">QR đã hết hạn</span>
+                            </div>`
+                        : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>${o.order_type === 'takeaway' ? 'Thanh toán khi nhận hàng' : 'Tiền mặt'}</span>`;
                     return `
                       <tr class="!cursor-default">
                         <td class="whitespace-nowrap font-mono text-xs font-extrabold text-deep">${esc(o.order_code)}</td>
@@ -958,12 +1129,18 @@
                         <td class="whitespace-nowrap text-right font-extrabold text-[#E63946] tabular-nums">${fmtPrice(o.total)}</td>
                         <td class="whitespace-nowrap">${statusBadge(o.status)}</td>
                       </tr>`;
-                  })
-                  .join('')}
+          })
+          .join('')}
               </tbody>
             </table>
           </div>
         </div>`;
+      body.querySelectorAll('[data-open-qr]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = list.find((x) => x.order_code === btn.dataset.openQr);
+          if (found) openQrModal(found);
+        });
+      });
       renderIcons();
     } catch (err) {
       body.innerHTML = `<div class="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">${esc(err.message)}</div>`;
@@ -983,6 +1160,10 @@
       document.getElementById('tableSelectWrap').classList.toggle('hidden', cart.type !== 'dine-in');
       document.getElementById('dineInFields').classList.toggle('hidden', cart.type !== 'dine-in');
       document.getElementById('takeawayFields').classList.toggle('hidden', cart.type !== 'takeaway');
+      const cashPayLabel = document.getElementById('cashPayLabel');
+      if (cashPayLabel) {
+        cashPayLabel.textContent = cart.type === 'takeaway' ? 'Thanh toán khi nhận hàng' : 'Tiền mặt tại quầy';
+      }
       renderCart();
     });
   });
@@ -1038,8 +1219,17 @@
   renderCategoryTabs();
   renderMenuGrid();
   renderCart();
+  loadStoreSettings();
+  loadToppingsFromApi();
   loadMenuFromApi();
-  if (getSession()?.token) loadMyOrders();
+  const initialHashTab = window.location.hash.replace(/^#/, '');
+  if (VALID_CUST_TABS.has(initialHashTab)) {
+    switchTab(initialHashTab, false);
+  } else {
+    if (getSession()?.token || JSON.parse(localStorage.getItem(GUEST_ORDERS_KEY) || '[]').length > 0) {
+      loadMyOrders();
+    }
+  }
   setInterval(() => {
     if (document.hidden || !ordersActive || document.getElementById('panelOrders').hidden) return;
     loadMyOrders(true);
