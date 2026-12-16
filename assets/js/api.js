@@ -9,7 +9,7 @@
 
   const USE_MOCK = false;
   const SESSION_KEY = 'bi_pos_session';
-  const API_BASE = window.BI_API_BASE || (window.location.port === '8000' ? '/api' : 'http://127.0.0.1:8000/api');
+  const API_BASE = window.BI_API_BASE || (['127.0.0.1', 'localhost'].includes(window.location.hostname) && window.location.port !== '8000' ? 'http://127.0.0.1:8000/api' : '/api');
 
   // Dọn sạch dữ liệu giả cũ nếu từng lưu trong localStorage
   try {

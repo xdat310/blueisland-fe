@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.BI_API_BASE || (window.location.port === '8000' ? '/api' : 'http://127.0.0.1:8000/api');
+  const API_BASE = window.BI_API_BASE || (['127.0.0.1', 'localhost'].includes(window.location.hostname) && window.location.port !== '8000' ? 'http://127.0.0.1:8000/api' : '/api');
   const MENU = Object.assign({ all: [] }, window.BI_MENU || {});
 
   const CATEGORIES = [
