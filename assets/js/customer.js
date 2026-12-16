@@ -311,8 +311,135 @@
     bankOwner: 'BLUEISLAND COFFEE',
     isAcceptingOrders: true,
     isStoreOpen: true,
-    closedReason: ''
+    isPaused: false,
+    isNearClose: false,
+    remainingSeconds: 0,
+    nearCloseMinutes: 30,
+    canOrderDineIn: true,
+    canOrderTakeaway: true,
+    todayHours: '',
+    isSunday: false,
+    serverTimeMs: null,
+    openAtMs: null,
+    closeAtMs: null,
+    closedReason: '',
+    takeawayClosedReason: ''
   };
+  let serverClockOffsetMs = 0;
+  let lastBannerSig = '';
+  let lastSubmitBtnSig = '';
+
+  function formatRemainingTime(remSec) {
+    const total = Math.max(0, Math.floor(Number(remSec) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    if (mins > 0 && secs === 0) return `${mins} phút`;
+    return `${mins} phút ${String(secs).padStart(2, '0')} giây`;
+  }
+
+  function computeOrderWindowState(orderType) {
+    const type = orderType || 'dine-in';
+    const todayHours = storeSettings.todayHours || '';
+    const dayTag = storeSettings.isSunday ? ' (Chủ nhật)' : '';
+    const hoursSub = todayHours ? `Giờ mở cửa hôm nay${dayTag}: ${todayHours}` : '';
+
+    if (storeSettings.isAcceptingOrders === false || storeSettings.isPaused) {
+      return {
+        state: 'paused',
+        blocked: true,
+        tone: 'red',
+        bannerTitle: 'Hiện quán không nhận đơn online',
+        bannerText: storeSettings.closedReason || 'Quán hiện đang tạm ngừng nhận đơn online. Vui lòng quay lại sau!',
+        cartText: 'Hiện quán không nhận đơn online. Vui lòng quay lại sau!',
+        btnLabel: 'Hiện quán không nhận đơn online',
+        toastMsg: storeSettings.closedReason || 'Hiện quán không nhận đơn online.'
+      };
+    }
+
+    let isOpenNow = storeSettings.isStoreOpen !== false;
+    let remSec = Number(storeSettings.remainingSeconds) || 0;
+    const nearLimitSec = (Number(storeSettings.nearCloseMinutes) || 30) * 60;
+
+    if (typeof storeSettings.openAtMs === 'number' && typeof storeSettings.closeAtMs === 'number') {
+      const nowMs = Date.now() + serverClockOffsetMs;
+      if (nowMs < storeSettings.openAtMs || nowMs >= storeSettings.closeAtMs) {
+        isOpenNow = false;
+        remSec = 0;
+      } else {
+        isOpenNow = true;
+        remSec = Math.max(1, Math.ceil((storeSettings.closeAtMs - nowMs) / 1000));
+      }
+    }
+
+    if (!isOpenNow) {
+      const closedMain = 'Quán hiện đã đóng cửa. Vui lòng quay lại sau!';
+      return {
+        state: 'closed',
+        blocked: true,
+        tone: 'red',
+        bannerTitle: closedMain,
+        bannerText: hoursSub,
+        cartText: hoursSub ? `${closedMain} (${hoursSub})` : closedMain,
+        btnLabel: 'Quán hiện đã đóng cửa',
+        toastMsg: closedMain
+      };
+    }
+
+    if (remSec > 0 && remSec <= nearLimitSec) {
+      if (type === 'takeaway') {
+        const msg = 'Hiện quán không nhận đơn online';
+        return {
+          state: 'takeaway-cutoff',
+          blocked: true,
+          tone: 'red',
+          bannerTitle: msg,
+          bannerText: todayHours
+            ? `Ngừng nhận đơn mang đi trước giờ đóng cửa ${storeSettings.nearCloseMinutes || 30} phút (${hoursSub}).`
+            : `Ngừng nhận đơn mang đi trước giờ đóng cửa ${storeSettings.nearCloseMinutes || 30} phút.`,
+          cartText: msg,
+          btnLabel: msg,
+          toastMsg: msg
+        };
+      }
+      const dineInMsg = `Quán đang sắp đến giờ đóng cửa. Còn lại ${formatRemainingTime(remSec)}`;
+      return {
+        state: 'dinein-near-close',
+        blocked: false,
+        tone: 'amber',
+        bannerTitle: dineInMsg,
+        bannerText: hoursSub,
+        cartText: dineInMsg,
+        btnLabel: null,
+        toastMsg: ''
+      };
+    }
+
+    return {
+      state: 'open',
+      blocked: false,
+      tone: 'none',
+      bannerTitle: '',
+      bannerText: '',
+      cartText: '',
+      btnLabel: null,
+      toastMsg: ''
+    };
+  }
+
+  function applySubmitBtnState(win) {
+    const submitBtn = document.getElementById('submitOrder');
+    if (!submitBtn) return;
+    const isBlocked = !!win.blocked;
+    submitBtn.disabled = cart.items.length === 0 || isBlocked;
+    const sig = isBlocked ? `blocked:${win.btnLabel}` : 'open';
+    if (sig !== lastSubmitBtnSig) {
+      lastSubmitBtnSig = sig;
+      submitBtn.innerHTML = isBlocked
+        ? `<i data-lucide="clock" class="h-4 w-4"></i> ${esc(win.btnLabel)}`
+        : '<i data-lucide="send" class="h-4 w-4"></i> Đặt món ngay';
+      renderIcons();
+    }
+  }
 
   function buildVietQrUrl(orderCode, amount) {
     const code = encodeURIComponent(storeSettings.bankCode || 'MB');
@@ -331,20 +458,56 @@
     }
   }
 
-  function renderStoreOpenState() {
-    const isOpen = storeSettings.isStoreOpen !== false;
-    const reason = storeSettings.closedReason || 'Quán hiện đã đóng cửa, vui lòng quay lại vào giờ mở cửa!';
+  function renderStoreOpenState(tickOnly = false) {
+    const win = computeOrderWindowState(cart.type);
     const banner = document.getElementById('storeClosedBanner');
+    const bannerIconWrap = document.getElementById('storeClosedIconWrap');
+    const bannerTitle = document.getElementById('storeClosedTitle');
     const bannerText = document.getElementById('storeClosedText');
     const cartNote = document.getElementById('cartClosedNote');
-    if (banner) banner.classList.toggle('hidden', isOpen);
-    if (bannerText) bannerText.textContent = reason;
-    if (cartNote) {
-      cartNote.classList.toggle('hidden', isOpen);
-      cartNote.textContent = reason;
+
+    const showNotice = win.tone !== 'none';
+    const isAmber = win.tone === 'amber';
+
+    if (banner) {
+      banner.classList.toggle('hidden', !showNotice);
+      if (showNotice) {
+        banner.className = isAmber
+          ? 'mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 shadow-sm'
+          : 'mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-sm';
+      }
     }
-    renderCart();
-    renderIcons();
+    if (bannerIconWrap && showNotice) {
+      bannerIconWrap.className = isAmber ? 'mt-0.5 shrink-0 text-amber-600' : 'mt-0.5 shrink-0 text-red-600';
+    }
+    if (bannerTitle) bannerTitle.textContent = win.bannerTitle;
+    if (bannerText) {
+      bannerText.className = isAmber
+        ? 'mt-0.5 text-xs font-medium text-amber-800'
+        : 'mt-0.5 text-xs font-medium text-red-700';
+      bannerText.textContent = win.bannerText;
+      bannerText.classList.toggle('hidden', !win.bannerText);
+    }
+    if (cartNote) {
+      cartNote.classList.toggle('hidden', !showNotice);
+      if (showNotice) {
+        cartNote.className = isAmber
+          ? 'mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 tabular-nums'
+          : 'mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700';
+      }
+      cartNote.textContent = win.cartText;
+    }
+
+    applySubmitBtnState(win);
+
+    const bannerSig = `${win.state}:${win.tone}`;
+    if (!tickOnly) {
+      renderCart();
+    }
+    if (bannerSig !== lastBannerSig) {
+      lastBannerSig = bannerSig;
+      renderIcons();
+    }
   }
 
   async function loadStoreSettings() {
@@ -353,6 +516,9 @@
       if (res.ok) {
         const data = await res.json();
         storeSettings = { ...storeSettings, ...data };
+        if (typeof data.serverTimeMs === 'number') {
+          serverClockOffsetMs = data.serverTimeMs - Date.now();
+        }
       }
     } catch {
       /* giữ cấu hình mặc định nếu mất mạng */
@@ -799,18 +965,16 @@
       <div class="flex justify-between border-t border-mist pt-2 text-base font-extrabold text-deep"><dt>Tổng thanh toán</dt><dd class="text-[#E63946] tabular-nums">${fmtPrice(total)}</dd></div>
     `;
 
-    const isClosed = storeSettings.isStoreOpen === false;
-    submitBtn.disabled = cart.items.length === 0 || isClosed;
-    submitBtn.innerHTML = isClosed
-      ? '<i data-lucide="clock" class="h-4 w-4"></i> Quán đang đóng cửa'
-      : '<i data-lucide="send" class="h-4 w-4"></i> Đặt món ngay';
+    const win = computeOrderWindowState(cart.type);
+    applySubmitBtnState(win);
     clearBtn.disabled = cart.items.length === 0;
   }
 
   async function submitOrder() {
     console.log('[submitOrder] Called, cart items:', cart.items.length);
-    if (storeSettings.isStoreOpen === false) {
-      showToast(storeSettings.closedReason || 'Quán hiện đã đóng cửa, không thể đặt đơn.', 'error');
+    const win = computeOrderWindowState(cart.type);
+    if (win.blocked) {
+      showToast(win.toastMsg || 'Hiện không thể đặt đơn.', 'error');
       return;
     }
     if (cart.items.length === 0) return;
@@ -1192,7 +1356,7 @@
       if (cashPayLabel) {
         cashPayLabel.textContent = cart.type === 'takeaway' ? 'Thanh toán khi nhận hàng' : 'Tiền mặt tại quầy';
       }
-      renderCart();
+      renderStoreOpenState();
     });
   });
 
@@ -1265,5 +1429,8 @@
   setInterval(() => {
     if (!document.hidden) loadStoreSettings();
   }, 60000);
+  setInterval(() => {
+    if (!document.hidden) renderStoreOpenState(true);
+  }, 1000);
   renderIcons();
 })();

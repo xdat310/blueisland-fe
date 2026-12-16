@@ -106,12 +106,12 @@
           </div>
         </div>
 
-        <!-- Thông báo đóng cửa / tạm ngừng nhận đơn -->
+        <!-- Thông báo đóng cửa / sắp đóng cửa / tạm ngừng nhận đơn -->
         <div id="storeClosedBanner" class="mt-4 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-sm">
           <div class="flex items-start gap-2.5">
-            <i data-lucide="clock-alert" class="mt-0.5 h-5 w-5 shrink-0 text-red-600"></i>
+            <span id="storeClosedIconWrap" class="mt-0.5 shrink-0 text-red-600"><i data-lucide="clock-alert" class="h-5 w-5"></i></span>
             <div>
-              <p class="font-extrabold">Hiện không nhận đơn online</p>
+              <p id="storeClosedTitle" class="font-extrabold">Quán hiện đã đóng cửa. Vui lòng quay lại sau!</p>
               <p id="storeClosedText" class="mt-0.5 text-xs font-medium text-red-700"></p>
             </div>
           </div>
