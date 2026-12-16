@@ -277,7 +277,7 @@
           name: u.full_name,
           phone: u.email || '—',
           defaultShift: u.role === 'admin' ? 'Quản trị viên' : 'Nhân viên POS',
-          salary: Number(u.salary) || 0,
+          salary: u.role === 'admin' ? null : Number(u.salary) || 0,
           active: Boolean(u.is_active),
           lastLogin: null
         }));

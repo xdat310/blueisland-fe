@@ -136,7 +136,7 @@
 
   function payBadge(method) {
     if (method === 'transfer') {
-      return `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>`;
+      return `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#0623A4]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>`;
     }
     return `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>Tiền mặt</span>`;
   }
@@ -254,7 +254,7 @@
     document.querySelectorAll('#dashPresetGroup [data-preset]').forEach((btn) => {
       const active = btn.dataset.preset === dashPreset;
       btn.className = active
-        ? 'rounded-lg bg-[#142274] px-3 py-1.5 text-xs font-bold text-white cursor-pointer'
+        ? 'rounded-lg bg-[#0623A4] px-3 py-1.5 text-xs font-bold text-white cursor-pointer'
         : 'rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-foam cursor-pointer';
       btn.setAttribute('aria-pressed', String(active));
     });
@@ -371,7 +371,7 @@
               </div>
               <div class="text-right">
                 <p class="text-slate-500 font-semibold">Chuyển khoản</p>
-                <p class="font-extrabold text-[#142274] tabular-nums">${fmtPrice(chartPayment.transfer)}</p>
+                <p class="font-extrabold text-[#0623A4] tabular-nums">${fmtPrice(chartPayment.transfer)}</p>
               </div>
             </div>
           </div>
@@ -461,13 +461,13 @@
               {
                 label: 'Doanh thu (VNĐ)',
                 data: chartRevenue.values,
-                borderColor: '#0369A1',
+                borderColor: '#0044FF',
                 backgroundColor: 'rgba(6, 182, 212, 0.14)',
                 borderWidth: 2.5,
                 fill: true,
                 tension: 0.35,
                 pointRadius: 3,
-                pointBackgroundColor: '#142274'
+                pointBackgroundColor: '#0623A4'
               }
             ]
           },
@@ -501,7 +501,7 @@
             datasets: [
               {
                 data: [chartPayment.cash, chartPayment.transfer],
-                backgroundColor: ['#06B6D4', '#142274'],
+                backgroundColor: ['#0044FF', '#0623A4'],
                 borderWidth: 0
               }
             ]
@@ -1301,7 +1301,7 @@
                   <th>Mã NV</th>
                   <th>Họ tên</th>
                   <th>SĐT</th>
-                  <th>Ca mặc định</th>
+                  <th>Vai trò</th>
                   <th>Lương / giờ</th>
                   <th>Trạng thái</th>
                   <th>Đăng nhập cuối</th>
@@ -1318,11 +1318,15 @@
                     <td class="text-xs font-semibold text-slate-600 tabular-nums">${esc(s.phone)}</td>
                     <td class="text-xs text-slate-600">${esc(s.defaultShift)}</td>
                     <td class="whitespace-nowrap">
-                      <div class="inline-flex items-center gap-1.5">
-                        <button type="button" data-sal-step="-5000" data-sal-id="${esc(s.id)}" class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-mist bg-foam text-xs font-extrabold text-deep hover:border-ocean hover:text-ocean cursor-pointer" title="Giảm 5.000đ/giờ" aria-label="Giảm lương ${esc(s.name)}">−</button>
-                        <span class="min-w-[88px] text-right text-xs font-extrabold text-[#142274] tabular-nums">${s.salary > 0 ? `${fmtPrice(s.salary)}/giờ` : 'Chưa đặt'}</span>
-                        <button type="button" data-sal-step="5000" data-sal-id="${esc(s.id)}" class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-mist bg-foam text-xs font-extrabold text-deep hover:border-ocean hover:text-ocean cursor-pointer" title="Tăng 5.000đ/giờ" aria-label="Tăng lương ${esc(s.name)}">+</button>
-                      </div>
+                      ${
+                        s.role === 'admin'
+                          ? `<span class="text-xs font-semibold text-slate-400">—</span>`
+                          : `<div class="inline-flex items-center gap-1.5">
+                              <button type="button" data-sal-step="-5000" data-sal-id="${esc(s.id)}" class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-mist bg-foam text-xs font-extrabold text-deep hover:border-ocean hover:text-ocean cursor-pointer" title="Giảm 5.000đ/giờ" aria-label="Giảm lương ${esc(s.name)}">−</button>
+                              <span class="min-w-[88px] text-right text-xs font-extrabold text-[#0623A4] tabular-nums">${s.salary > 0 ? `${fmtPrice(s.salary)}/giờ` : 'Chưa đặt'}</span>
+                              <button type="button" data-sal-step="5000" data-sal-id="${esc(s.id)}" class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-mist bg-foam text-xs font-extrabold text-deep hover:border-ocean hover:text-ocean cursor-pointer" title="Tăng 5.000đ/giờ" aria-label="Tăng lương ${esc(s.name)}">+</button>
+                            </div>`
+                      }
                     </td>
                     <td>
                       <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
@@ -1332,12 +1336,16 @@
                     <td class="text-xs text-slate-500 tabular-nums">${fmtDateTime(s.lastLogin)}</td>
                     <td class="text-right whitespace-nowrap">
                       <button type="button" data-edit-st="${esc(s.id)}" class="pos-icon-btn mr-1" title="Sửa" aria-label="Sửa ${esc(s.name)}"><i data-lucide="pencil" class="h-4 w-4"></i></button>
-                      <button type="button" data-reset-st="${esc(s.id)}" class="pos-icon-btn mr-1" title="Đặt lại mật khẩu" aria-label="Đặt lại mật khẩu ${esc(s.name)}"><i data-lucide="key-round" class="h-4 w-4"></i></button>
-                      <button type="button" data-lock-st="${esc(s.id)}" data-active="${s.active}" class="pos-icon-btn ${
-                      s.active ? '!text-amber-700 hover:!bg-amber-50' : '!text-emerald-700 hover:!bg-emerald-50'
-                    }" title="${s.active ? 'Khoá tài khoản' : 'Mở khoá'}" aria-label="${s.active ? 'Khoá' : 'Mở khoá'} ${esc(s.name)}">
-                        <i data-lucide="${s.active ? 'lock' : 'unlock'}" class="h-4 w-4"></i>
-                      </button>
+                      <button type="button" data-reset-st="${esc(s.id)}" class="pos-icon-btn ${s.role === 'admin' ? '' : 'mr-1'}" title="Đặt lại mật khẩu" aria-label="Đặt lại mật khẩu ${esc(s.name)}"><i data-lucide="key-round" class="h-4 w-4"></i></button>
+                      ${
+                        s.role === 'admin'
+                          ? ''
+                          : `<button type="button" data-lock-st="${esc(s.id)}" data-active="${s.active}" class="pos-icon-btn ${
+                              s.active ? '!text-amber-700 hover:!bg-amber-50' : '!text-emerald-700 hover:!bg-emerald-50'
+                            }" title="${s.active ? 'Khoá tài khoản' : 'Mở khoá'}" aria-label="${s.active ? 'Khoá' : 'Mở khoá'} ${esc(s.name)}">
+                              <i data-lucide="${s.active ? 'lock' : 'unlock'}" class="h-4 w-4"></i>
+                            </button>`
+                      }
                     </td>
                   </tr>`
                   )
@@ -1425,6 +1433,7 @@
               <select id="shiftStaffFilter" class="rounded-full border border-mist bg-white px-3 py-1.5 text-xs font-semibold text-deep">
                 <option value="">Tất cả nhân viên</option>
                 ${staff
+                  .filter((s) => s.role !== 'admin')
                   .map((s) => `<option value="${esc(s.id)}" ${shiftFilter.staffId === s.id ? 'selected' : ''}>${esc(s.code)} · ${esc(s.name)}</option>`)
                   .join('')}
               </select>
@@ -1472,7 +1481,7 @@
                     <td class="text-xs font-semibold text-slate-600 tabular-nums">${fmtTimeShort(sh.startTime)} – ${fmtTimeShort(sh.endTime)}</td>
                     <td class="text-right font-bold tabular-nums">${sh.orderCount}</td>
                     <td class="text-right font-semibold text-deep tabular-nums">${fmtPrice(sh.cashTotal)}</td>
-                    <td class="text-right font-semibold text-[#142274] tabular-nums">${fmtPrice(sh.transferTotal)}</td>
+                    <td class="text-right font-semibold text-[#0623A4] tabular-nums">${fmtPrice(sh.transferTotal)}</td>
                     <td class="text-right font-bold text-ocean tabular-nums whitespace-nowrap">${fmtShiftDuration(sh.startTime, sh.endTime)}</td>
                   </tr>`
                         )
@@ -1486,7 +1495,7 @@
                         <td colspan="3" class="text-xs uppercase tracking-wide text-deep">Tổng cộng (${shifts.length} ca)</td>
                         <td class="text-right text-xs text-deep tabular-nums">${totalShiftOrders}</td>
                         <td class="text-right text-xs text-deep tabular-nums">${fmtPrice(totalShiftCash)}</td>
-                        <td class="text-right text-xs text-[#142274] tabular-nums">${fmtPrice(totalShiftTransfer)}</td>
+                        <td class="text-right text-xs text-[#0623A4] tabular-nums">${fmtPrice(totalShiftTransfer)}</td>
                         <td class="text-right text-xs text-ocean tabular-nums whitespace-nowrap">${fmtShiftMins(totalShiftMins)}</td>
                       </tr>
                     </tfoot>`
@@ -1539,16 +1548,22 @@
   function openStaffModal(st) {
     editingStaffId = st ? st.id : null;
     editingStaffObj = st || null;
-    document.getElementById('staffModalTitle').textContent = st ? 'Cập nhật nhân viên' : 'Thêm nhân viên mới';
+    const isAdminRow = Boolean(st && st.role === 'admin');
+    document.getElementById('staffModalTitle').textContent = isAdminRow
+      ? 'Cập nhật quản trị viên'
+      : st
+      ? 'Cập nhật nhân viên'
+      : 'Thêm nhân viên mới';
     const codeEl = document.getElementById('stCode');
     codeEl.value = st ? st.code : '';
     codeEl.disabled = Boolean(st);
     document.getElementById('stName').value = st ? st.name : '';
     document.getElementById('stPhone').value = st && st.phone !== '—' ? st.phone : '';
-    document.getElementById('stShift').value = st && ['Ca sáng', 'Ca chiều', 'Ca tối'].includes(st.defaultShift) ? st.defaultShift : 'Ca sáng';
+    const salaryWrap = document.getElementById('stSalaryWrap');
+    if (salaryWrap) salaryWrap.hidden = isAdminRow;
     const salEl = document.getElementById('stSalary');
     if (salEl) {
-      const salVal = st ? Number(st.salary) || 0 : 0;
+      const salVal = st && !isAdminRow ? Number(st.salary) || 0 : 0;
       salEl.value = salVal > 0 ? salVal.toLocaleString('vi-VN') : '';
     }
     const pwEl = document.getElementById('stPassword');
@@ -1633,7 +1648,6 @@
     const code = document.getElementById('stCode').value.trim().toUpperCase();
     const name = document.getElementById('stName').value.trim();
     const phone = document.getElementById('stPhone').value.trim();
-    const defaultShift = document.getElementById('stShift').value;
     const salary = parseSalaryInput(document.getElementById('stSalary')?.value);
     const password = document.getElementById('stPassword').value.trim();
 
@@ -1658,12 +1672,15 @@
 
     try {
       if (editingStaffId) {
-        await API.staff.update(editingStaffId, { name, phone, defaultShift, salary, password });
+        const patch = editingStaffObj?.role === 'admin'
+          ? { name, phone, password }
+          : { name, phone, salary, password };
+        await API.staff.update(editingStaffId, patch);
         document.getElementById('staffModal').close();
         showToast(`Đã cập nhật thông tin ${code}.`, 'success');
         loadStaff();
       } else {
-        const res = await API.staff.create({ code, name, phone, defaultShift, salary, password });
+        const res = await API.staff.create({ code, name, phone, salary, password });
         document.getElementById('staffModal').close();
         showToast(`Đã tạo tài khoản ${res.staff.code} với mức lương ${fmtPrice(salary)}/giờ.`, 'success');
         loadStaff();
@@ -1899,6 +1916,15 @@
               <label for="setTables" class="pos-label">Số bàn phục vụ</label>
               <input type="number" id="setTables" class="pos-input tabular-nums bg-slate-50" value="${Number(s.tableCount || 15)}" readonly />
             </div>
+            <div class="rounded-2xl border border-mist bg-foam p-3.5">
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <p class="text-sm font-bold text-deep">Mở nhận đơn online</p>
+                  <p class="text-[11px] text-slate-500">Ngoài giờ mở cửa hệ thống tự khoá đặt món; tắt nút này để tạm ngưng nhận đơn ngay lập tức.</p>
+                </div>
+                <input type="checkbox" id="setAcceptOrders" class="h-5 w-5 shrink-0 accent-ocean rounded" ${s.isAcceptingOrders !== false ? 'checked' : ''} />
+              </label>
+            </div>
           </div>
 
           <div class="space-y-6">
@@ -1917,7 +1943,7 @@
             <div class="rounded-2xl border border-mist bg-white p-5 shadow-sea space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <h2 class="text-base font-extrabold text-deep">Tài khoản nhận chuyển khoản (VietQR)</h2>
-                <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-[#142274]">Chỉ Admin được chỉnh sửa</span>
+                <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-[#0623A4]">Chỉ Admin được chỉnh sửa</span>
               </div>
               <div>
                 <label for="setBankCode" class="pos-label">Ngân hàng (chuẩn VietQR / NAPAS)</label>
@@ -2005,6 +2031,7 @@
             email: document.getElementById('setEmail').value.trim(),
             openHours: document.getElementById('setHours').value.trim(),
             sundayHours: document.getElementById('setSundayHours').value.trim(),
+            isAcceptingOrders: document.getElementById('setAcceptOrders')?.checked !== false,
             studentDiscountEnabled: document.getElementById('setStuEnable').checked,
             studentDiscountPercent: Math.min(50, Math.max(0, Number(document.getElementById('setStuPercent').value) || 0)),
             bankCode,

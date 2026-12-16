@@ -279,7 +279,7 @@
       const active = b.dataset.tab === target;
       b.setAttribute('aria-selected', String(active));
       b.className = active
-        ? 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer bg-[#142274] text-white'
+        ? 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer bg-[#0623A4] text-white'
         : 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer text-deep hover:bg-white';
     });
     const panelOrder = document.getElementById('panelOrder');
@@ -308,7 +308,10 @@
     bankCode: 'MB',
     bankName: 'MB Bank (Quân Đội)',
     bankAccount: '999988886666',
-    bankOwner: 'BLUEISLAND COFFEE'
+    bankOwner: 'BLUEISLAND COFFEE',
+    isAcceptingOrders: true,
+    isStoreOpen: true,
+    closedReason: ''
   };
 
   function buildVietQrUrl(orderCode, amount) {
@@ -328,6 +331,22 @@
     }
   }
 
+  function renderStoreOpenState() {
+    const isOpen = storeSettings.isStoreOpen !== false;
+    const reason = storeSettings.closedReason || 'Quán hiện đã đóng cửa, vui lòng quay lại vào giờ mở cửa!';
+    const banner = document.getElementById('storeClosedBanner');
+    const bannerText = document.getElementById('storeClosedText');
+    const cartNote = document.getElementById('cartClosedNote');
+    if (banner) banner.classList.toggle('hidden', isOpen);
+    if (bannerText) bannerText.textContent = reason;
+    if (cartNote) {
+      cartNote.classList.toggle('hidden', isOpen);
+      cartNote.textContent = reason;
+    }
+    renderCart();
+    renderIcons();
+  }
+
   async function loadStoreSettings() {
     try {
       const res = await fetch(`${API_BASE}/settings`);
@@ -339,6 +358,7 @@
       /* giữ cấu hình mặc định nếu mất mạng */
     }
     renderTransferHint();
+    renderStoreOpenState();
   }
 
   let qrPollTimer = null;
@@ -496,7 +516,7 @@
         </div>
         <div class="flex flex-1 flex-col justify-between p-3.5">
           <div>
-            <h3 class="font-sans text-sm font-bold text-[#142274] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
+            <h3 class="font-sans text-sm font-bold text-[#0623A4] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
             <p class="mt-1 font-sans text-xs text-slate-500 line-clamp-2">${esc(item.desc)}</p>
           </div>
           <div class="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-mist/60">
@@ -779,12 +799,20 @@
       <div class="flex justify-between border-t border-mist pt-2 text-base font-extrabold text-deep"><dt>Tổng thanh toán</dt><dd class="text-[#E63946] tabular-nums">${fmtPrice(total)}</dd></div>
     `;
 
-    submitBtn.disabled = cart.items.length === 0;
+    const isClosed = storeSettings.isStoreOpen === false;
+    submitBtn.disabled = cart.items.length === 0 || isClosed;
+    submitBtn.innerHTML = isClosed
+      ? '<i data-lucide="clock" class="h-4 w-4"></i> Quán đang đóng cửa'
+      : '<i data-lucide="send" class="h-4 w-4"></i> Đặt món ngay';
     clearBtn.disabled = cart.items.length === 0;
   }
 
   async function submitOrder() {
     console.log('[submitOrder] Called, cart items:', cart.items.length);
+    if (storeSettings.isStoreOpen === false) {
+      showToast(storeSettings.closedReason || 'Quán hiện đã đóng cửa, không thể đặt đơn.', 'error');
+      return;
+    }
     if (cart.items.length === 0) return;
     const sess = getSession();
 
@@ -893,7 +921,7 @@
     const map = {
       waiting: { label: 'Chờ pha chế', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
       preparing: { label: 'Đang pha chế', cls: 'bg-sky-50 text-ocean border-sky-200' },
-      ready: { label: 'Sẵn sàng nhận', cls: 'bg-indigo-50 text-[#142274] border-indigo-200' },
+      ready: { label: 'Sẵn sàng nhận', cls: 'bg-indigo-50 text-[#0623A4] border-indigo-200' },
       completed: { label: 'Hoàn tất', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
       cancelled: { label: 'Đã huỷ', cls: 'bg-red-50 text-red-700 border-red-200' }
     };
@@ -994,11 +1022,11 @@
                       o.payment_method === 'transfer'
                         ? o.status === 'waiting'
                           ? `<div class="flex flex-col items-start gap-1">
-                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
-                              <button type="button" data-open-qr="${esc(o.order_code)}" class="inline-flex items-center gap-1 rounded-lg bg-[#142274] px-2 py-1 text-[11px] font-bold text-white hover:bg-ocean cursor-pointer"><i data-lucide="qr-code" class="h-3 w-3"></i>Quét VietQR</button>
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#0623A4]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <button type="button" data-open-qr="${esc(o.order_code)}" class="inline-flex items-center gap-1 rounded-lg bg-[#0623A4] px-2 py-1 text-[11px] font-bold text-white hover:bg-ocean cursor-pointer"><i data-lucide="qr-code" class="h-3 w-3"></i>Quét VietQR</button>
                             </div>`
                           : `<div class="flex flex-col items-start gap-0.5">
-                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#0623A4]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
                               <span class="text-[10px] font-semibold text-slate-400">QR đã hết hạn</span>
                             </div>`
                         : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>${o.order_type === 'takeaway' ? 'Thanh toán khi nhận hàng' : 'Tiền mặt'}</span>`;
@@ -1111,11 +1139,11 @@
                       o.payment_method === 'transfer'
                         ? o.status === 'waiting'
                           ? `<div class="flex flex-col items-start gap-1">
-                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
-                              <button type="button" data-open-qr="${esc(o.order_code)}" class="inline-flex items-center gap-1 rounded-lg bg-[#142274] px-2 py-1 text-[11px] font-bold text-white hover:bg-ocean cursor-pointer"><i data-lucide="qr-code" class="h-3 w-3"></i>Quét VietQR</button>
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#0623A4]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <button type="button" data-open-qr="${esc(o.order_code)}" class="inline-flex items-center gap-1 rounded-lg bg-[#0623A4] px-2 py-1 text-[11px] font-bold text-white hover:bg-ocean cursor-pointer"><i data-lucide="qr-code" class="h-3 w-3"></i>Quét VietQR</button>
                             </div>`
                           : `<div class="flex flex-col items-start gap-0.5">
-                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#142274]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
+                              <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#0623A4]"><i data-lucide="qr-code" class="h-3 w-3"></i>Chuyển khoản</span>
                               <span class="text-[10px] font-semibold text-slate-400">QR đã hết hạn</span>
                             </div>`
                         : `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><i data-lucide="banknote" class="h-3 w-3"></i>${o.order_type === 'takeaway' ? 'Thanh toán khi nhận hàng' : 'Tiền mặt'}</span>`;
@@ -1234,5 +1262,8 @@
     if (document.hidden || !ordersActive || document.getElementById('panelOrders').hidden) return;
     loadMyOrders(true);
   }, ORDERS_POLL_MS);
+  setInterval(() => {
+    if (!document.hidden) loadStoreSettings();
+  }, 60000);
   renderIcons();
 })();

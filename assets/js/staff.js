@@ -519,7 +519,7 @@
         </div>
         <div class="flex flex-1 flex-col justify-between p-3.5">
           <div>
-            <h3 class="text-sm font-bold text-[#142274] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
+            <h3 class="text-sm font-bold text-[#0623A4] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
             <p class="mt-1 text-xs text-slate-500 line-clamp-2">${esc(item.desc)}</p>
           </div>
           <div class="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-mist/60">
@@ -1234,13 +1234,13 @@
                         isLate ? 'border-red-400 bg-red-50/40' : 'border-mist bg-foam/60'
                       }">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="text-sm font-extrabold text-[#142274]">${esc(o.id)} · ${esc(o.table || 'Mang đi')}</span>
+                          <span class="text-sm font-extrabold text-[#0623A4]">${esc(o.id)} · ${esc(o.table || 'Mang đi')}</span>
                           <span class="text-xs font-semibold ${isLate ? 'text-red-600 font-bold' : 'text-slate-500'}">
                             ${mins === 0 ? 'Vừa xong' : `${mins} phút trước`}
                           </span>
                         </div>
                         <p class="mt-0.5 text-xs text-slate-600">${esc(o.customerName)} · ${fmtPrice(o.total)}</p>
-                        ${o.type === 'takeaway' && (o.address || o.phone) ? `<p class="mt-0.5 text-xs font-semibold text-[#142274]">📍 ${esc(o.address || 'Chưa có địa chỉ')} · 📞 ${esc(o.phone || 'Chưa có SĐT')}</p>` : ''}
+                        ${o.type === 'takeaway' && (o.address || o.phone) ? `<p class="mt-0.5 text-xs font-semibold text-[#0623A4]">📍 ${esc(o.address || 'Chưa có địa chỉ')} · 📞 ${esc(o.phone || 'Chưa có SĐT')}</p>` : ''}
                         <ul class="mt-2 space-y-1 border-t border-mist/70 pt-2 text-xs">
                           ${o.items
                             .map(
@@ -1259,7 +1259,7 @@
                           </button>
                           ${
                             col.id === 'waiting' && o.payMethod === 'transfer'
-                              ? `<button type="button" data-show-qr="${o.id}" class="pos-icon-btn !text-[#142274]" title="Xem mã VietQR">
+                              ? `<button type="button" data-show-qr="${o.id}" class="pos-icon-btn !text-[#0623A4]" title="Xem mã VietQR">
                                   <i data-lucide="qr-code" class="h-4 w-4"></i>
                                 </button>`
                               : ''
@@ -1375,7 +1375,7 @@
             const timeStr = new Date(o.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
             return `
             <tr data-order-row="${o.id}">
-              <td class="font-bold text-[#142274]">${esc(o.id)}</td>
+              <td class="font-bold text-[#0623A4]">${esc(o.id)}</td>
               <td class="tabular-nums text-slate-600">${timeStr}</td>
               <td>${esc(o.table || 'Mang đi')} <span class="text-xs text-slate-500">(${esc(o.customerName)})</span></td>
               <td class="!text-right tabular-nums font-semibold">${itemCount}</td>
@@ -1454,7 +1454,7 @@
         printArea.innerHTML = `
           <div style="text-align:center;margin-bottom:8px;">
             <strong>BLUE ISLAND COFFEE</strong><br/>
-            ĐH Thăng Long, Hà Nội<br/>
+            Trường Đại học Thăng Long, Hà Nội<br/>
             Hoá đơn: ${esc(order.id)} - ${esc(order.table || 'Mang đi')}
           </div>
           <hr/>

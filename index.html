@@ -7,7 +7,7 @@
   <title>BlueIsland Coffee | Một hòn đảo nhỏ giữa lòng "Thăng Long"</title>
   <meta name="description"
     content="BlueIsland Coffee: không gian cà phê thoáng mát phong cách biển đảo, wifi mạnh, ổ cắm mọi bàn. Lý tưởng cho sinh viên và dân văn phòng." />
-  <meta name="theme-color" content="#0369A1" />
+  <meta name="theme-color" content="#0044FF" />
   <link rel="icon" type="image/png" href="assets/images/logo.png" />
   <script>document.documentElement.classList.add('js');</script>
 
@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Grandstander:wght@700;800&family=Patrick+Hand&family=Playfair+Display:ital,wght@1,500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700;800&family=Manrope:wght@400;500;600;700;800&family=Patrick+Hand&family=Playfair+Display:ital,wght@1,500&display=swap"
     rel="stylesheet" />
 
   <!-- Tailwind CSS (CDN) -->
@@ -25,16 +25,18 @@
       theme: {
         extend: {
           colors: {
-            deep: '#0C4A6E',     // Deep Sea – headings, footer
-            ocean: '#0369A1',    // Ocean Blue – primary / CTA
-            lagoon: '#06B6D4',   // Lagoon – accents, waves
+            deep: '#0623A4',     // Thang Long Mid Blue – headings, dark blue text
+            ocean: '#0044FF',    // Thang Long Light Blue – accent blue text & CTA
+            lagoon: '#0044FF',   // Thang Long Light Blue – accents
+            white: '#F5F5F7',    // Thang Long Cultured White – white text & surfaces
             shallow: '#E0F2FE',  // Shallow Water – badges, icon bg
-            foam: '#F0F9FF',     // Sea Foam – alt section bg
+            foam: '#E9F5F5',     // Sea Foam – alt section bg
             ink: '#0F172A',      // Body text
             mist: '#E2E8F0',     // Borders
           },
           fontFamily: {
-            sans: ['"Be Vietnam Pro"', '"Noto Sans"', 'sans-serif'],
+            sans: ['"Manrope"', 'sans-serif'],
+            display: ['"Thang Long Sans"', '"Manrope"', 'sans-serif'],
             accent: ['"Playfair Display"', 'serif'],
             logo: ['"Grandstander"', '"Patrick Hand"', 'cursive'],
           },
@@ -47,7 +49,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261130b" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261216g" />
 </head>
 
 <body class="bg-white font-sans text-ink antialiased">
@@ -64,8 +66,8 @@
         <img src="assets/images/logo.png" alt="BlueIsland Coffee Logo"
           class="h-11 w-auto object-contain drop-shadow-sm" />
         <span
-          class="font-logo text-2xl font-extrabold uppercase tracking-wider text-[#142274] inline-block origin-left scale-y-110">BLUE
-          <span class="text-[#E63946]">ISLAND</span></span>
+          class="font-logo text-2xl font-extrabold uppercase tracking-wider text-[#000066] inline-block origin-left scale-y-110">BLUE
+          <span class="text-[#F32409]">ISLAND</span></span>
       </a>
 
       <ul class="hidden items-center gap-1 lg:flex">
@@ -117,17 +119,17 @@
     <!-- ===================== 1. HERO ===================== -->
     <section id="hero"
       class="hero-parallax relative isolate flex min-h-[90svh] items-center overflow-hidden bg-deep pt-24 pb-24 text-white">
-      <!-- Soft gradient overlay so text is crisp while showing full shop architecture -->
-      <div class="absolute inset-0 bg-gradient-to-r from-deep/75 via-deep/35 to-transparent"></div>
+      <!-- Light neutral scrim so courtyard photo stays natural while text remains readable -->
+      <div class="absolute inset-0 bg-slate-950/25"></div>
 
       <div class="relative z-10 mx-auto w-full max-w-container px-4 sm:px-6 lg:px-8">
         <div class="max-w-2xl reveal">
           <span
-            class="inline-flex items-center gap-2 rounded-full border border-white/40 bg-deep/60 px-4 py-1.5 text-sm font-medium shadow-md backdrop-blur-md">
-            <i data-lucide="waves" class="h-4 w-4 text-lagoon"></i> BlueIsland Coffee &bull; Đại học Thăng Long
+            class="inline-flex items-center rounded-full border border-white/40 bg-slate-900/45 px-4 py-1.5 text-sm font-medium shadow-md backdrop-blur-md">
+            BlueIsland Coffee &bull; Trường Đại học Thăng Long
           </span>
           <h1
-            class="mt-6 text-[clamp(2.5rem,6vw,4.5rem)] font-extrabold leading-[1.05] tracking-tight drop-shadow-[0_4px_12px_rgba(12,74,110,0.85)]">
+            class="mt-6 text-[clamp(2.5rem,6vw,4.5rem)] font-extrabold leading-[1.05] tracking-tight drop-shadow-[0_3px_12px_rgba(0,0,0,0.55)]">
             Ốc đảo xanh<br />giữa lòng Thăng Long
           </h1>
         </div>
@@ -136,12 +138,12 @@
       <!-- Slim animated waves to reveal full courtyard ground -->
       <div class="pointer-events-none absolute inset-x-0 bottom-0 z-10" aria-hidden="true">
         <svg class="wave wave-back h-14 w-[200%] sm:h-18" viewBox="0 0 2880 120" preserveAspectRatio="none">
-          <path fill="#F0F9FF" fill-opacity="0.35"
+          <path fill="#E9F5F5" fill-opacity="0.35"
             d="M0 60 C240 110 480 10 720 60 S1200 110 1440 60 S1920 10 2160 60 S2640 110 2880 60 V120 H0Z" />
         </svg>
         <svg class="wave wave-front absolute bottom-0 h-10 w-[200%] sm:h-14" viewBox="0 0 2880 120"
           preserveAspectRatio="none">
-          <path fill="#F0F9FF"
+          <path fill="#E9F5F5"
             d="M0 70 C240 30 480 110 720 70 S1200 30 1440 70 S1920 110 2160 70 S2640 30 2880 70 V120 H0Z" />
         </svg>
       </div>
@@ -463,7 +465,7 @@
   <footer class="relative bg-[#D6EEFF] text-slate-600">
     <svg class="absolute -top-px left-0 h-12 w-full sm:h-16" viewBox="0 0 1440 80" preserveAspectRatio="none"
       aria-hidden="true">
-      <path fill="#F0F9FF" d="M0 0 H1440 V30 C1200 80 960 0 720 30 S240 80 0 30Z" />
+      <path fill="#E9F5F5" d="M0 0 H1440 V30 C1200 80 960 0 720 30 S240 80 0 30Z" />
     </svg>
     <div
       class="mx-auto flex max-w-container flex-col justify-between gap-10 px-4 pt-24 pb-12 sm:px-6 md:flex-row md:items-center lg:px-8">
@@ -472,8 +474,8 @@
           <img src="assets/images/logo.png" alt="BlueIsland Coffee Logo"
             class="h-11 w-auto object-contain drop-shadow-sm" />
           <span
-            class="font-logo text-2xl font-extrabold uppercase tracking-wider text-[#142274] inline-block origin-left scale-y-110">BLUE
-            <span class="text-[#E63946]">ISLAND</span></span>
+            class="font-logo text-2xl font-extrabold uppercase tracking-wider text-[#000066] inline-block origin-left scale-y-110">BLUE
+            <span class="text-[#F32409]">ISLAND</span></span>
         </a>
         <p class="mt-4 max-w-sm font-accent text-lg italic text-slate-600">Một hòn đảo nhỏ giữa lòng "Thăng Long".</p>
         <div class="mt-6 flex gap-3">
@@ -519,7 +521,7 @@
 
   <!-- ===================== AUTH MODAL (Đăng ký / Đăng nhập sinh viên) ===================== -->
   <dialog id="authModal"
-    class="auth-modal rounded-3xl border border-mist bg-white p-6 sm:p-8 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm max-w-md w-full"
+    class="auth-modal rounded-3xl border border-mist bg-white p-6 sm:p-8 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm max-w-md w-full"
     aria-label="Đăng ký hoặc Đăng nhập">
     <div class="relative">
       <button type="button" id="authModalClose"
@@ -531,8 +533,8 @@
       <div class="text-center flex flex-col items-center">
         <img src="assets/images/logo.png" alt="BlueIsland Coffee Logo"
           class="h-14 w-auto object-contain drop-shadow-sm mb-2" />
-        <h3 class="font-logo text-2xl font-extrabold uppercase tracking-wider text-[#142274] scale-y-110">BLUE <span
-            class="text-[#E63946]">ISLAND</span></h3>
+        <h3 class="font-logo text-2xl font-extrabold uppercase tracking-wider text-[#000066] scale-y-110">BLUE <span
+            class="text-[#F32409]">ISLAND</span></h3>
         <p class="text-xs text-slate-600 mt-2">Dành riêng cho sinh viên &amp; giảng viên Thăng Long</p>
       </div>
 
@@ -612,8 +614,8 @@
 
   <!-- Icons -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/js/menu-data.js?v=20261130b"></script>
-  <script src="assets/js/main.js?v=20261130b"></script>
+  <script src="assets/js/menu-data.js?v=20261216f"></script>
+  <script src="assets/js/main.js?v=20261216f"></script>
 </body>
 
 </html>

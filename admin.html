@@ -7,7 +7,7 @@
   <title>Quản trị | BlueIsland Coffee</title>
   <meta name="description" content="Trang quản trị BlueIsland Coffee: doanh thu, đơn hàng, thực đơn, nhân viên, đánh giá và cài đặt." />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#0369A1" />
+  <meta name="theme-color" content="#0044FF" />
   <link rel="icon" type="image/png" href="assets/images/logo.png" />
   <script>document.documentElement.classList.add('js');</script>
 
@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Grandstander:wght@700;800&family=Patrick+Hand&family=Playfair+Display:ital,wght@1,500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700;800&family=Manrope:wght@400;500;600;700;800&family=Patrick+Hand&family=Playfair+Display:ital,wght@1,500&display=swap"
     rel="stylesheet" />
 
   <!-- Tailwind CSS (CDN) – cùng cấu hình với staff.html -->
@@ -25,16 +25,18 @@
       theme: {
         extend: {
           colors: {
-            deep: '#0C4A6E',
-            ocean: '#0369A1',
-            lagoon: '#06B6D4',
+            deep: '#0623A4',
+            ocean: '#0044FF',
+            lagoon: '#0044FF',
+            white: '#F5F5F7',
             shallow: '#E0F2FE',
-            foam: '#F0F9FF',
+            foam: '#E9F5F5',
             ink: '#0F172A',
             mist: '#E2E8F0',
           },
           fontFamily: {
-            sans: ['"Be Vietnam Pro"', '"Noto Sans"', 'sans-serif'],
+            sans: ['"Manrope"', 'sans-serif'],
+            display: ['"Thang Long Sans"', '"Manrope"', 'sans-serif'],
             accent: ['"Playfair Display"', 'serif'],
             logo: ['"Grandstander"', '"Patrick Hand"', 'cursive'],
           },
@@ -47,7 +49,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261130b" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261216g" />
 </head>
 
 <body class="bg-foam font-sans text-ink antialiased">
@@ -65,8 +67,8 @@
       <div class="flex items-center justify-between gap-2 border-b border-mist px-4 py-3">
         <a href="index.html" class="flex min-h-[44px] items-center gap-2" aria-label="BlueIsland – về trang chủ">
           <img src="assets/images/logo.png" alt="" class="h-10 w-auto object-contain" />
-          <span class="inline-block origin-left scale-y-110 font-logo text-lg font-extrabold uppercase tracking-wider text-[#142274]">
-            BLUE <span class="text-[#E63946]">ISLAND</span></span>
+          <span class="inline-block origin-left scale-y-110 font-logo text-lg font-extrabold uppercase tracking-wider text-[#000066]">
+            BLUE <span class="text-[#F32409]">ISLAND</span></span>
         </a>
         <button type="button" id="sidebarClose" class="pos-icon-btn adm-menu-btn" aria-label="Đóng menu">
           <i data-lucide="x" class="h-4 w-4"></i>
@@ -297,7 +299,7 @@
   <!-- ===================== DIALOGS ===================== -->
   <!-- Xác nhận dùng chung (thay cho confirm()) -->
   <dialog id="confirmModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="confirmTitle">
     <form method="dialog" class="p-5 sm:p-6">
       <h2 id="confirmTitle" class="text-lg font-extrabold text-deep"></h2>
@@ -311,14 +313,14 @@
 
   <!-- Chi tiết đơn hàng -->
   <dialog id="orderDetailModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="orderDetailTitle">
     <div id="orderDetailContent" class="p-5 sm:p-6"></div>
   </dialog>
 
   <!-- Huỷ đơn (bắt buộc nhập lý do) -->
   <dialog id="cancelOrderModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="cancelOrderTitle">
     <form id="cancelOrderForm" class="p-5 sm:p-6" novalidate>
       <h2 id="cancelOrderTitle" class="text-lg font-extrabold text-deep">Huỷ đơn hàng</h2>
@@ -337,7 +339,7 @@
 
   <!-- Thêm / Sửa món -->
   <dialog id="dishModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="dishModalTitle">
     <form id="dishForm" class="p-5 sm:p-6" novalidate>
       <div class="flex items-center justify-between gap-2">
@@ -397,7 +399,7 @@
 
   <!-- Thêm / Sửa Topping -->
   <dialog id="toppingModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="toppingModalTitle">
     <form id="toppingForm" class="p-5 sm:p-6" novalidate>
       <h2 id="toppingModalTitle" class="text-lg font-extrabold text-deep">Thêm topping</h2>
@@ -422,7 +424,7 @@
 
   <!-- Thêm / Sửa Nhân viên -->
   <dialog id="staffModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="staffModalTitle">
     <form id="staffForm" class="p-5 sm:p-6" novalidate>
       <h2 id="staffModalTitle" class="text-lg font-extrabold text-deep">Thêm nhân viên</h2>
@@ -442,15 +444,7 @@
           <input type="tel" id="stPhone" class="pos-input tabular-nums" placeholder="0901234567" />
           <p id="stPhoneErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
         </div>
-        <div>
-          <label for="stShift" class="pos-label">Ca mặc định</label>
-          <select id="stShift" class="pos-input">
-            <option value="Ca sáng">Ca sáng</option>
-            <option value="Ca chiều">Ca chiều</option>
-            <option value="Ca tối">Ca tối</option>
-          </select>
-        </div>
-        <div>
+        <div id="stSalaryWrap">
           <label for="stSalary" class="pos-label">Mức lương (VNĐ / giờ)</label>
           <input type="text" inputmode="numeric" id="stSalary" class="pos-input tabular-nums" placeholder="VD: 25.000" />
           <p id="stSalaryErr" class="mt-1 text-xs font-semibold text-red-600" hidden></p>
@@ -475,7 +469,7 @@
 
   <!-- Đặt mật khẩu mới cho nhân viên -->
   <dialog id="resetPassModal"
-    class="auth-modal w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-deep/70 backdrop:backdrop-blur-sm"
+    class="auth-modal w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 shadow-sea-lg backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm"
     aria-labelledby="resetPassTitle">
     <form id="resetPassForm" class="p-5 sm:p-6" novalidate>
       <h2 id="resetPassTitle" class="text-lg font-extrabold text-deep">Đặt mật khẩu mới</h2>
@@ -501,9 +495,9 @@
   <!-- Icons & Charts (pin version) -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
-  <script src="assets/js/menu-data.js?v=20261130j"></script>
-  <script src="assets/js/api.js?v=20261130j"></script>
-  <script src="assets/js/admin.js?v=20261130j"></script>
+  <script src="assets/js/menu-data.js?v=20261216f"></script>
+  <script src="assets/js/api.js?v=20261216f"></script>
+  <script src="assets/js/admin.js?v=20261216f"></script>
 </body>
 
 </html>

@@ -67,14 +67,14 @@
       const pageItems = list.slice(startIdx, startIdx + PAGE_SIZE);
 
       grid.innerHTML = pageItems.map((item, i) => `
-        <article class="menu-card group hover:border-[#142274]/30" style="animation-delay:${i * 45}ms">
+        <article class="menu-card group hover:border-[#0623A4]/30" style="animation-delay:${i * 45}ms">
           <div class="menu-img">
             <img src="${item.img}" alt="${esc(item.name)}" loading="lazy" />
             ${item.tag ? `<span class="menu-tag !text-[#E63946] !bg-white/95 border border-[#E63946]/20 shadow-sm">${esc(item.tag)}</span>` : ''}
           </div>
           <div class="flex flex-1 flex-col p-5">
             <div class="flex items-start justify-between gap-3">
-              <h3 class="text-base font-bold text-[#142274] group-hover:text-ocean transition-colors">${esc(item.name)}</h3>
+              <h3 class="text-base font-bold text-[#0623A4] group-hover:text-ocean transition-colors">${esc(item.name)}</h3>
               <span class="menu-price text-[#E63946] font-extrabold text-base">${fmtPrice(item.price)}</span>
             </div>
             <p class="mt-2 text-xs leading-relaxed text-slate-600 line-clamp-2">${esc(item.desc)}</p>
@@ -93,19 +93,19 @@
             return `<button type="button" data-page="${p}" aria-label="Trang ${p}" aria-current="${active ? 'page' : 'false'}"
               class="h-10 w-10 rounded-full text-sm font-bold transition-all cursor-pointer ${
                 active
-                  ? 'bg-[#142274] text-white shadow-sm'
-                  : 'border border-mist bg-white text-slate-600 hover:border-[#142274] hover:text-[#142274]'
+                  ? 'bg-[#0623A4] text-white shadow-sm'
+                  : 'border border-mist bg-white text-slate-600 hover:border-[#0623A4] hover:text-[#0623A4]'
               }">${p}</button>`;
           }).join('');
 
           pagination.innerHTML = `
             <button type="button" id="menuPrevBtn" ${currentPage === 1 ? 'disabled' : ''}
-              class="inline-flex items-center gap-1.5 rounded-full border border-mist bg-white px-4 py-2 text-sm font-semibold text-[#142274] transition-all cursor-pointer hover:border-[#142274] hover:bg-foam disabled:opacity-40 disabled:pointer-events-none">
+              class="inline-flex items-center gap-1.5 rounded-full border border-mist bg-white px-4 py-2 text-sm font-semibold text-[#0623A4] transition-all cursor-pointer hover:border-[#0623A4] hover:bg-foam disabled:opacity-40 disabled:pointer-events-none">
               <i data-lucide="chevron-left" class="h-4 w-4"></i> Trước
             </button>
             <div class="flex items-center gap-1.5">${pageButtons}</div>
             <button type="button" id="menuNextBtn" ${currentPage === totalPages ? 'disabled' : ''}
-              class="inline-flex items-center gap-1.5 rounded-full bg-[#142274] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all cursor-pointer hover:bg-[#142274]/90 disabled:opacity-40 disabled:pointer-events-none">
+              class="inline-flex items-center gap-1.5 rounded-full bg-[#0623A4] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all cursor-pointer hover:bg-[#0623A4]/90 disabled:opacity-40 disabled:pointer-events-none">
               Xem tiếp <i data-lucide="chevron-right" class="h-4 w-4"></i>
             </button>
           `;
@@ -196,6 +196,7 @@
 
   /* ---------- Opening hours & live status ---------- */
   const HOURS = { 0: ['08:00', '21:00'], 1: ['07:00', '21:30'], 2: ['07:00', '21:30'], 3: ['07:00', '21:30'], 4: ['07:00', '21:30'], 5: ['07:00', '21:30'], 6: ['07:00', '21:30'] };
+  let storeAcceptingOrders = true;
   const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 
   function updateStatus() {
@@ -203,13 +204,16 @@
     const day = now.getDay();
     const mins = now.getHours() * 60 + now.getMinutes();
     const [open, close] = HOURS[day];
-    const isOpen = mins >= toMin(open) && mins < toMin(close);
+    const inHours = mins >= toMin(open) && mins < toMin(close);
+    const isOpen = storeAcceptingOrders && inHours;
 
     const pill = document.getElementById('openStatus');
     const text = document.getElementById('openStatusText');
     pill.classList.toggle('is-open', isOpen);
     pill.classList.toggle('is-closed', !isOpen);
-    if (isOpen) {
+    if (!storeAcceptingOrders) {
+      text.textContent = 'Tạm ngừng nhận đơn';
+    } else if (isOpen) {
       text.textContent = `Đang mở · đến ${close}`;
     } else {
       const next = mins < toMin(open) ? open : HOURS[(day + 1) % 7][0];
@@ -268,6 +272,7 @@
       }
       const sunRange = parseHourRange(s.sundayHours);
       if (sunRange) HOURS[0] = sunRange;
+      storeAcceptingOrders = s.isAcceptingOrders !== false;
       updateStatus();
     } catch {
       /* giữ thông tin mặc định trên HTML nếu không kết nối được API */
