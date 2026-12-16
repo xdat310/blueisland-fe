@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://blueisland-be.onrender.com/api/:path*"
+      "destination": "https://blueisland-be-3.onrender.com/api/:path*"
     }
   ]
 }
