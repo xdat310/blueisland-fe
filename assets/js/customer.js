@@ -680,14 +680,14 @@
             : ''
           }
         </div>
-        <div class="flex flex-1 flex-col justify-between p-3.5">
+        <div class="flex flex-1 flex-col justify-between p-3">
           <div>
             <h3 class="font-sans text-sm font-bold text-[#0623A4] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
             <p class="mt-1 font-sans text-xs text-slate-500 line-clamp-2">${esc(item.desc)}</p>
           </div>
-          <div class="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-mist/60">
+          <div class="mt-3 flex items-center justify-between gap-1.5 pt-2 border-t border-mist/60">
             <span class="font-sans text-sm font-extrabold text-[#E63946] tabular-nums">${fmtPrice(item.price)}</span>
-            <span class="inline-flex h-8 items-center gap-1 rounded-full bg-shallow px-3 text-xs font-bold text-ocean group-hover:bg-ocean group-hover:text-white transition-colors">
+            <span class="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-shallow px-2.5 text-[11px] font-bold text-ocean group-hover:bg-ocean group-hover:text-white transition-colors">
               <i data-lucide="plus" class="h-3.5 w-3.5"></i> Chọn món
             </span>
           </div>

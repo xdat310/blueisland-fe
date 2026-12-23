@@ -348,9 +348,17 @@ section[id] { scroll-margin-top: 6rem; }
   overflow: hidden;
   border-radius: 1.25rem;
   border: 1px solid var(--mist);
-  background: #F5F5F7;
+  background: #FFFDF8;
   transition: box-shadow 250ms ease, border-color 250ms ease;
   animation: fade-up 350ms ease both;
+}
+
+/* Modal Chọn món (cả Customer & Staff): dùng toàn bộ phông Be Vietnam Pro */
+#optionModal,
+#optionModal *,
+#optionModal h3 {
+  font-family: "Be Vietnam Pro", "Manrope", sans-serif !important;
+  letter-spacing: 0 !important;
 }
 .menu-card:hover { box-shadow: var(--shadow-sea-lg); border-color: var(--shallow); }
 .menu-card .menu-img {

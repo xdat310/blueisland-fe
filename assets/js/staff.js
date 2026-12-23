@@ -517,7 +517,7 @@
               : ''
           }
         </div>
-        <div class="flex flex-1 flex-col justify-between p-3.5">
+        <div class="flex flex-1 flex-col justify-between p-3">
           <div>
             <h3 class="text-sm font-bold text-[#0623A4] group-hover:text-ocean line-clamp-1">${esc(item.name)}</h3>
             <p class="mt-1 text-xs text-slate-500 line-clamp-2">${esc(item.desc)}</p>
