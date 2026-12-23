@@ -1844,10 +1844,15 @@
                 <span class="text-xs font-bold ${r.visible ? 'text-emerald-700' : 'text-slate-500'}">
                   ${r.visible ? 'Đang hiển thị trên trang chủ' : 'Đang ẩn khỏi trang chủ'}
                 </span>
-                <button type="button" data-toggle-rv="${esc(r.id)}" data-vis="${r.visible}" class="pos-btn-ghost !py-1.5 !px-3 text-xs">
-                  <i data-lucide="${r.visible ? 'eye-off' : 'eye'}" class="h-3.5 w-3.5"></i>
-                  ${r.visible ? 'Ẩn đánh giá' : 'Hiện đánh giá'}
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-toggle-rv="${esc(r.id)}" data-vis="${r.visible}" class="pos-btn-ghost !py-1.5 !px-3 text-xs">
+                    <i data-lucide="${r.visible ? 'eye-off' : 'eye'}" class="h-3.5 w-3.5"></i>
+                    ${r.visible ? 'Ẩn đánh giá' : 'Hiện đánh giá'}
+                  </button>
+                  <button type="button" data-del-rv="${esc(r.id)}" class="pos-icon-btn !text-red-600 hover:!bg-red-50" aria-label="Xoá đánh giá">
+                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                  </button>
+                </div>
               </div>
             </article>`
             )
@@ -1857,9 +1862,27 @@
       body.querySelectorAll('[data-toggle-rv]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const curr = btn.dataset.vis === 'true';
-          await API.reviews.setVisible(btn.dataset.toggleRv, !curr);
-          showToast(!curr ? 'Đã hiện đánh giá trên trang chủ.' : 'Đã ẩn đánh giá.', 'success');
-          loadReviews();
+          try {
+            await API.reviews.setVisible(btn.dataset.toggleRv, !curr);
+            showToast(!curr ? 'Đã hiện đánh giá trên trang chủ.' : 'Đã ẩn đánh giá.', 'success');
+            loadReviews();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+
+      body.querySelectorAll('[data-del-rv]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const ok = await askConfirm('Xoá đánh giá?', 'Bạn chắc chắn muốn xoá vĩnh viễn đánh giá này?', 'Xoá đánh giá');
+          if (!ok) return;
+          try {
+            await API.reviews.remove(btn.dataset.delRv);
+            showToast('Đã xoá đánh giá.', 'success');
+            loadReviews();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
         });
       });
 

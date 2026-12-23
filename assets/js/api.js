@@ -363,16 +363,18 @@
 
   const reviewsApi = {
     async list() {
-      return loadLocal(LOCAL_KEYS.REVIEWS, []);
+      return apiFetch('/admin/reviews');
     },
     async setVisible(id, bool) {
-      const list = await this.list();
-      const idx = list.findIndex((r) => r.id === id);
-      if (idx !== -1) {
-        list[idx].visible = Boolean(bool);
-        saveLocal(LOCAL_KEYS.REVIEWS, list);
-      }
-      return list[idx];
+      return apiFetch(`/admin/reviews/${encodeURIComponent(id)}/visibility`, {
+        method: 'PATCH',
+        body: JSON.stringify({ visible: Boolean(bool) })
+      });
+    },
+    async remove(id) {
+      return apiFetch(`/admin/reviews/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
     }
   };
 

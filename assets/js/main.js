@@ -604,18 +604,36 @@
     renderIcons();
   }
 
-  /* ---------- Real Reviews Management (Empty State + Real Submissions) ---------- */
-  function getStoredReviews() {
+  /* ---------- Real Reviews Management (Synced with Backend MySQL /api/reviews) ---------- */
+  let cachedReviews = [];
+
+  function getAuthToken() {
+    const u = getCurrentUser();
+    if (u?.token) return u.token;
     try {
-      const data = localStorage.getItem('blueisland_reviews');
-      return data ? JSON.parse(data) : [];
+      const sess = JSON.parse(localStorage.getItem('bi_pos_session') || 'null');
+      return sess?.token || '';
     } catch {
-      return [];
+      return '';
     }
   }
 
-  function saveStoredReviews(reviews) {
-    localStorage.setItem('blueisland_reviews', JSON.stringify(reviews));
+  function fmtReviewDate(raw) {
+    if (!raw) return '';
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleDateString('vi-VN');
+  }
+
+  async function loadReviewsFromApi() {
+    try {
+      const res = await fetch(`${API_BASE}/reviews`);
+      if (res.ok) {
+        const list = await res.json();
+        cachedReviews = Array.isArray(list) ? list : [];
+      }
+    } catch {
+      /* giữ danh sách hiện có nếu lỗi mạng */
+    }
     renderReviews();
   }
 
@@ -637,36 +655,62 @@
     btn.addEventListener('click', () => setRating(Number(btn.dataset.value)));
   });
 
-  // Submit Review
+  // Submit Review -> POST /api/reviews (MySQL)
   const reviewFormEl = document.getElementById('reviewForm');
   if (reviewFormEl) {
-    reviewFormEl.addEventListener('submit', (e) => {
+    reviewFormEl.addEventListener('submit', async (e) => {
       e.preventDefault();
       const user = getCurrentUser();
-      if (!user) {
+      const token = getAuthToken();
+      if (!user || !token) {
         openAuthModal(false);
         return;
       }
-      const comment = document.getElementById('reviewComment').value.trim();
+      const commentEl = document.getElementById('reviewComment');
+      const comment = commentEl.value.trim();
       const rating = Number(document.getElementById('ratingValue').value) || 5;
+      if (!comment) {
+        alert('Vui lòng nhập nội dung đánh giá!');
+        commentEl.focus();
+        return;
+      }
 
-      const newReview = {
-        id: Date.now(),
-        userName: user.name,
-        userRole: user.userRole || user.studentId || 'Thành viên BlueIsland',
-        rating,
-        comment,
-        createdAt: new Date().toLocaleDateString('vi-VN'),
-      };
+      const submitBtn = reviewFormEl.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/reviews`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            rating,
+            content: comment,
+            userRole: user.userRole || user.studentId || 'Thành viên BlueIsland'
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          localStorage.removeItem('bi_pos_session');
+          setCurrentUser(null);
+          openAuthModal(false);
+          alert('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại để gửi đánh giá.');
+          return;
+        }
+        if (!res.ok) {
+          throw new Error(data.detail || 'Không thể gửi đánh giá lúc này.');
+        }
 
-      // BACKEND NOTE: Thay bằng: await fetch('/api/reviews', { method: 'POST', body: JSON.stringify(newReview) })
-      const currentList = getStoredReviews();
-      currentList.unshift(newReview);
-      saveStoredReviews(currentList);
-
-      document.getElementById('reviewComment').value = '';
-      setRating(5);
-      alert('Cảm ơn bạn đã gửi đánh giá thật cho BlueIsland Coffee!');
+        commentEl.value = '';
+        setRating(5);
+        await loadReviewsFromApi();
+        alert('Cảm ơn bạn đã gửi đánh giá cho BlueIsland Coffee!');
+      } catch (err) {
+        alert(err.message === 'Failed to fetch' ? 'Không thể kết nối tới máy chủ để lưu đánh giá.' : err.message);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
   }
 
@@ -674,7 +718,7 @@
   function renderReviews() {
     const container = document.getElementById('reviewsContainer');
     if (!container) return;
-    const reviews = getStoredReviews();
+    const reviews = cachedReviews;
 
     if (reviews.length === 0) {
       container.innerHTML = `
@@ -691,24 +735,27 @@
       container.innerHTML = `
         <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           ${reviews.map((r) => {
+            const name = r.userName || r.name || 'Khách hàng';
+            const role = r.userRole || r.role || 'Thành viên BlueIsland';
+            const text = r.comment || r.content || '';
             const starsHtml = Array.from({ length: 5 }, (_, idx) => `
               <i data-lucide="star" class="h-4 w-4 ${idx < r.rating ? 'text-ocean fill-current' : 'text-slate-200'}"></i>
             `).join('');
-            const initials = getInitials(r.userName);
+            const initials = getInitials(name);
             return `
               <article class="review-card bg-white p-6 rounded-3xl border border-mist shadow-sea">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex gap-0.5">${starsHtml}</div>
-                  <span class="text-[11px] text-slate-600">${esc(r.createdAt)}</span>
+                  <span class="text-[11px] text-slate-600">${esc(fmtReviewDate(r.createdAt))}</span>
                 </div>
                 <blockquote class="mt-4 text-sm leading-relaxed text-ink italic font-accent">
-                  “${esc(r.comment)}”
+                  “${esc(text)}”
                 </blockquote>
                 <div class="mt-6 flex items-center gap-3 pt-4 border-t border-mist/60">
                   <span class="avatar !w-9 !h-9 !text-xs">${esc(initials)}</span>
                   <div class="overflow-hidden">
-                    <p class="text-sm font-bold text-deep truncate">${esc(r.userName)}</p>
-                    <p class="text-xs text-slate-600 truncate">${esc(r.userRole)}</p>
+                    <p class="text-sm font-bold text-deep truncate">${esc(name)}</p>
+                    <p class="text-xs text-slate-600 truncate">${esc(role)}</p>
                   </div>
                 </div>
               </article>`;
@@ -721,6 +768,7 @@
   // Initialize Auth & Reviews
   updateAuthUI();
   renderReviews();
+  loadReviewsFromApi();
 
   /* ---------- Misc ---------- */
   document.getElementById('year').textContent = new Date().getFullYear();
