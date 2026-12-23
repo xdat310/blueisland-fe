@@ -347,8 +347,8 @@ section[id] { scroll-margin-top: 6rem; }
   flex-direction: column;
   overflow: hidden;
   border-radius: 1.25rem;
-  border: 1px solid var(--mist);
-  background: #FFFDF8;
+  border: 1px solid #E8D8BC;
+  background: #FAF0DC;
   transition: box-shadow 250ms ease, border-color 250ms ease;
   animation: fade-up 350ms ease both;
 }
